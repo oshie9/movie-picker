@@ -1,11 +1,11 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Link, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 
-import { colors, radius, space } from '@/constants/theme';
+import { Button, colors, space, type } from '@/design';
 import { formatRuntime, getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
 import type { FilmDetails } from '@/lib/types';
@@ -89,26 +89,13 @@ export function Hero({ film, eyebrow, scrollY }: { film: HeroFilm; eyebrow: stri
         </View>
         {logline ? <Text style={styles.logline} numberOfLines={3}>{logline}</Text> : null}
         <View style={styles.buttons}>
-          <Pressable
-            style={({ pressed }) => [styles.button, styles.primary, pressed && styles.pressed]}
-            onPress={() => full && router.push({ pathname: '/film/[id]', params: { id: full.imdbID } })}
-            accessibilityRole="button"
-          >
-            <Text style={styles.primaryText}>Details</Text>
-          </Pressable>
+          <Button title="Details" variant="primary" flex
+            onPress={() => full && router.push({ pathname: '/film/[id]', params: { id: full.imdbID } })} haptic="tap" />
           {entry?.status === 'watched' ? (
-            <View style={[styles.button, styles.secondary]}>
-              <Text style={styles.secondaryText}>✓ Watched</Text>
-            </View>
+            <Button title="Watched" icon="checkmark" variant="onArt" flex disabled />
           ) : (
-            <Pressable
-              style={({ pressed }) => [styles.button, styles.secondary, pressed && styles.pressed]}
-              onPress={toggleWatchlist}
-              accessibilityRole="button"
-              accessibilityState={{ selected: onList, disabled: !full }}
-            >
-              <Text style={styles.secondaryText}>{onList ? '✓ Watchlist' : '+ Watchlist'}</Text>
-            </Pressable>
+            <Button title="Watchlist" icon={onList ? 'checkmark' : 'plus'} variant="onArt" flex disabled={!full}
+              onPress={toggleWatchlist} haptic={onList ? 'press' : 'success'} />
           )}
         </View>
       </View>
@@ -118,17 +105,15 @@ export function Hero({ film, eyebrow, scrollY }: { film: HeroFilm; eyebrow: stri
 
 /** First-run banner when nothing is logged and no recommendations are available. */
 export function Welcome({ top }: { top: number }) {
+  const router = useRouter();
   return (
     <View style={[styles.welcome, { paddingTop: top + 48 }]}>
       <Text style={styles.title}>Your films, all in one place</Text>
       <Text style={styles.welcomeText}>
         Rate a few films you love and this page fills with picks made for you. Then choose tonight’s film with friends.
       </Text>
-      <Link href="/library" asChild>
-        <Pressable style={[styles.button, styles.primary, { alignSelf: 'flex-start', flex: 0, paddingHorizontal: 24 }]}>
-          <Text style={styles.primaryText}>Log your first film</Text>
-        </Pressable>
-      </Link>
+      <Button title="Log your first film" variant="primary" style={{ alignSelf: 'flex-start' }}
+        onPress={() => router.push('/library')} haptic="tap" />
     </View>
   );
 }
@@ -136,19 +121,13 @@ export function Welcome({ top }: { top: number }) {
 const styles = StyleSheet.create({
   hero: { height: HERO_HEIGHT, justifyContent: 'flex-end' },
   body: { paddingHorizontal: space.xl, paddingBottom: space.sm },
-  eyebrow: { fontSize: 11, fontWeight: '700', letterSpacing: 1.5, color: colors.accent },
+  eyebrow: { ...type.eyebrow, color: colors.accent },
   titleArt: { marginTop: space.md, alignItems: 'flex-start' },
-  title: { fontSize: 40, lineHeight: 44, fontWeight: '800', letterSpacing: -0.8, color: colors.text, marginTop: space.sm },
+  title: { ...type.display, marginTop: space.sm },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.sm },
-  meta: { fontSize: 14, fontWeight: '500', color: '#D1D1D6' },
-  logline: { fontSize: 15, lineHeight: 21, color: '#E4E4E8', marginTop: space.md },
+  meta: { ...type.subheadline, fontWeight: '500', color: colors.metaOnArt },
+  logline: { ...type.subheadline, color: colors.textOnArt, marginTop: space.md },
   buttons: { flexDirection: 'row', gap: 10, marginTop: 18 },
-  button: { height: 48, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', flex: 1 },
-  primary: { backgroundColor: colors.text },
-  primaryText: { color: colors.onAccent, fontSize: 16, fontWeight: '700' },
-  secondary: { backgroundColor: 'rgba(255,255,255,0.16)' },
-  secondaryText: { color: colors.text, fontSize: 16, fontWeight: '600' },
-  pressed: { opacity: 0.75 },
   welcome: { paddingHorizontal: space.xl, gap: space.lg },
-  welcomeText: { fontSize: 16, lineHeight: 23, color: colors.textSecondary },
+  welcomeText: { ...type.callout, lineHeight: 23, color: colors.textSecondary },
 });
