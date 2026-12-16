@@ -1,0 +1,105 @@
+import { searchFilms as omdbSearch } from '@/lib/api';
+import type { SearchResult } from '@/lib/types';
+
+import { fallbackQueries, matchScore, normalize } from './match';
+
+const TMDB_KEY = process.env.EXPO_PUBLIC_TMDB_KEY;
+const TMDB_URL = 'https://api.themoviedb.org/3';
+const TMDB_IMG = 'https://image.tmdb.org/t/p';
+
+/** A result counts as "found it" at this score; below it we also try the looser searches. */
+const GOOD_MATCH = 0.82;
+/** Results scoring below this are noise from the looser searches and are hidden. */
+const MIN_MATCH = 0.5;
+const MAX_RESULTS = 15;
+
+type TmdbMovie = {
+  id: number;
+  title: string;
+  original_title?: string;
+  release_date?: string;
+  poster_path?: string | null;
+  popularity?: number;
+  vote_count?: number;
+  adult?: boolean;
+};
+
+type Ranked = { movie: TmdbMovie; score: number };
+
+const imdbIds = new Map<number, string | null>();
+const pages = new Map<string, Promise<TmdbMovie[]>>();
+
+function tmdbSearch(query: string): Promise<TmdbMovie[]> {
+  const cached = pages.get(query);
+  if (cached) return cached;
+  const p = (async () => {
+    const qs = new URLSearchParams({ api_key: TMDB_KEY!, query, include_adult: 'false', page: '1' });
+    const res = await fetch(`${TMDB_URL}/search/movie?${qs}`);
+    if (!res.ok) throw new Error(`Search failed (${res.status})`);
+    const data = await res.json();
+    return ((data.results ?? []) as TmdbMovie[]).filter((m) => !m.adult);
+  })();
+  pages.set(query, p);
+  p.catch(() => pages.delete(query));
+  return p;
+}
+
+async function imdbIdFor(tmdbId: number): Promise<string | null> {
+  if (imdbIds.has(tmdbId)) return imdbIds.get(tmdbId)!;
+  try {
+    const res = await fetch(`${TMDB_URL}/movie/${tmdbId}/external_ids?api_key=${TMDB_KEY}`);
+    const id = res.ok ? (((await res.json()).imdb_id as string | null) || null) : null;
+    imdbIds.set(tmdbId, id);
+    return id;
+  } catch {
+    return null;
+  }
+}
+
+/** Typo score first; among near-equal matches, films more people have rated come first. */
+function rank(query: string, movies: TmdbMovie[]): Ranked[] {
+  const seen = new Map<number, Ranked>();
+  for (const movie of movies) {
+    if (seen.has(movie.id)) continue;
+    const score = Math.max(
+      matchScore(query, movie.title),
+      movie.original_title ? matchScore(query, movie.original_title) : 0,
+    );
+    seen.set(movie.id, { movie, score });
+  }
+  const fame = (m: TmdbMovie) => Math.log10(1 + (m.vote_count ?? 0)) / 5; // 0 to ~1
+  return [...seen.values()]
+    .filter((r) => r.score >= MIN_MATCH)
+    .sort((a, b) => b.score + 0.12 * fame(b.movie) - (a.score + 0.12 * fame(a.movie)));
+}
+
+/**
+ * Forgiving film search. Tolerates a wrong, missing or extra letter, missing or extra spaces,
+ * punctuation and accents, and half-typed titles. Results use IMDb ids like the rest of the app.
+ */
+export async function searchFilms(query: string): Promise<SearchResult[]> {
+  const q = normalize(query);
+  if (q.length < 2) return [];
+  if (!TMDB_KEY) return omdbSearch(query); // no TMDB key: old exact search
+
+  let ranked = rank(q, await tmdbSearch(q));
+  if (!ranked.length || ranked[0].score < GOOD_MATCH) {
+    const extra = await Promise.all(fallbackQueries(q).map((v) => tmdbSearch(v).catch(() => [])));
+    ranked = rank(q, [...ranked.map((r) => r.movie), ...extra.flat()]);
+  }
+
+  const top = ranked.slice(0, MAX_RESULTS);
+  const ids = await Promise.all(top.map((r) => imdbIdFor(r.movie.id)));
+  const out: SearchResult[] = [];
+  top.forEach(({ movie }, i) => {
+    const imdbID = ids[i];
+    if (!imdbID || out.some((r) => r.imdbID === imdbID)) return;
+    out.push({
+      imdbID,
+      title: movie.title,
+      year: movie.release_date?.slice(0, 4) ?? '',
+      poster: movie.poster_path ? `${TMDB_IMG}/w185${movie.poster_path}` : null,
+    });
+  });
+  return out;
+}
