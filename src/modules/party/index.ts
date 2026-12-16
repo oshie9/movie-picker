@@ -3,5 +3,6 @@
  * Everything for those pages lives in this folder. Other pages should import only from here.
  */
 export { FriendScreen } from './friend-screen';
+export { LocalPartyScreen } from './local/local-party-screen';
 export { PartyRoomScreen } from './room-screen';
 export { PartyScreen } from './screen';

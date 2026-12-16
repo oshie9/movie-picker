@@ -33,8 +33,8 @@ export function PartyScreen() {
   if (status === 'off') {
     body = (
       <Text style={styles.text}>
-        Friends and parties need a one-time setup. Follow “Friends and parties setup” in the project’s README, and this
-        screen will come alive on the next update.
+        Playing on separate phones and adding friends need a one-time setup (see “Friends and parties setup” in the
+        project’s README). Pass the phone works right now.
       </Text>
     );
   } else if (status === 'loading') {
@@ -66,9 +66,27 @@ export function PartyScreen() {
             <Text style={styles.subtitle}>Pick tonight’s film with friends</Text>
           </View>
         </StretchyHeader>
-        <View style={styles.body}>{body}</View>
+        <View style={styles.body}>
+          <LocalPartyCard />
+          <Text style={styles.section}>On everyone’s phone</Text>
+          {body}
+        </View>
       </Animated.ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+/** Pass-the-phone party: works on one phone with no account. */
+function LocalPartyCard() {
+  return (
+    <View style={[styles.card, styles.partyCard]}>
+      <Text style={styles.eyebrow}>TONIGHT · ONE PHONE</Text>
+      <Text style={styles.partyTitle}>Pass the phone</Text>
+      <Text style={styles.cardText}>
+        Everyone takes a turn swiping the same films. Right is yes, left is no. Films you all say yes to are your matches.
+      </Text>
+      <Button title="Start" onPress={() => router.push('/pass-the-phone')} />
+    </View>
   );
 }
 
@@ -161,11 +179,11 @@ function Hub() {
 
   return (
     <>
-      <View style={[styles.card, styles.partyCard]}>
-        <Text style={styles.eyebrow}>TONIGHT</Text>
-        <Text style={styles.partyTitle}>Pick a film together</Text>
+      <View style={styles.card}>
+        <Text style={styles.eyebrow}>SEPARATE PHONES</Text>
+        <Text style={styles.partyTitle}>Party with a code</Text>
         <Text style={styles.cardText}>
-          Start a party, share the code, and everyone swipes the same films. The first film you all like wins.
+          Start a party, share the code, and everyone swipes the same films at once. The first film you all like wins.
         </Text>
         <Button title="Start a party" onPress={start} busy={busy === 'start'} />
         <View style={styles.row}>

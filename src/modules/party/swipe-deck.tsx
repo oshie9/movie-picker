@@ -6,47 +6,72 @@ import { Animated, PanResponder, Pressable, StyleSheet, Text, useWindowDimension
 
 import { colors, fonts, radius, space } from '@/constants/theme';
 import { formatRuntime, getFilm } from '@/lib/api';
-import type { PartyFilm } from '@/lib/social-types';
+
+/** A film on a swipe card. Online parties and pass-the-phone parties both map their films to this. */
+export type DeckFilm = {
+  key: string;
+  title: string;
+  year: string | null;
+  poster: string | null;
+  backdrop?: string | null;
+  genres: string[];
+  runtimeMinutes?: number | null;
+  /** Small amber line, e.g. "On your watchlist". */
+  reason?: string | null;
+  /** Short plot. When missing and an IMDb id is known, the IMDb logline is fetched. */
+  overview?: string | null;
+  imdbID?: string | null;
+  tmdbId?: number | null;
+};
+
+export type Choice = 'no' | 'yes' | 'love';
 
 type Props = {
   /** Films still to swipe, top card first. */
-  films: PartyFilm[];
-  onVote: (film: PartyFilm, liked: boolean) => void;
+  films: DeckFilm[];
+  onChoose: (film: DeckFilm, choice: Choice) => void;
+  /** Swipe up / star button for "love it". */
+  allowLove?: boolean;
 };
 
 const loglines = new Map<string, string | null>();
 
-export function SwipeDeck({ films, onVote }: Props) {
-  const { width } = useWindowDimensions();
+export function SwipeDeck({ films, onChoose, allowLove }: Props) {
+  const { width, height } = useWindowDimensions();
   const [pan] = useState(() => new Animated.ValueXY());
   const top = films[0];
   const next = films[1];
   const threshold = width * 0.28;
+  const upThreshold = 120;
 
-  const fling = (liked: boolean) => {
+  const fling = (choice: Choice) => {
     const film = top;
     if (!film) return;
-    Haptics.impactAsync(liked ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light);
-    Animated.timing(pan, {
-      toValue: { x: (liked ? 1 : -1) * width * 1.4, y: 40 },
-      duration: 220,
-      useNativeDriver: true,
-    }).start(() => {
-      onVote(film, liked);
+    Haptics.impactAsync(
+      choice === 'love' ? Haptics.ImpactFeedbackStyle.Heavy
+        : choice === 'yes' ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light,
+    );
+    const toValue = choice === 'love'
+      ? { x: 0, y: -height }
+      : { x: (choice === 'yes' ? 1 : -1) * width * 1.4, y: 40 };
+    Animated.timing(pan, { toValue, duration: 220, useNativeDriver: true }).start(() => {
+      onChoose(film, choice);
       pan.setValue({ x: 0, y: 0 });
     });
   };
 
   const responder = PanResponder.create({
-        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
-        onPanResponderMove: (_, g) => pan.setValue({ x: g.dx, y: g.dy * 0.3 }),
-        onPanResponderRelease: (_, g) => {
-          if (g.dx > threshold || g.vx > 0.8) fling(true);
-          else if (g.dx < -threshold || g.vx < -0.8) fling(false);
-          else Animated.spring(pan, { toValue: { x: 0, y: 0 }, useNativeDriver: true, friction: 6 }).start();
-        },
-        onPanResponderTerminate: () =>
-          Animated.spring(pan, { toValue: { x: 0, y: 0 }, useNativeDriver: true }).start(),
+    onMoveShouldSetPanResponder: (_, g) =>
+      Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) || (!!allowLove && g.dy < -8 && Math.abs(g.dy) > Math.abs(g.dx)),
+    onPanResponderMove: (_, g) => pan.setValue({ x: g.dx, y: allowLove && g.dy < 0 ? g.dy : g.dy * 0.3 }),
+    onPanResponderRelease: (_, g) => {
+      if (allowLove && (g.dy < -upThreshold || g.vy < -0.9) && Math.abs(g.dy) > Math.abs(g.dx)) fling('love');
+      else if (g.dx > threshold || g.vx > 0.8) fling('yes');
+      else if (g.dx < -threshold || g.vx < -0.8) fling('no');
+      else Animated.spring(pan, { toValue: { x: 0, y: 0 }, useNativeDriver: true, friction: 6 }).start();
+    },
+    onPanResponderTerminate: () =>
+      Animated.spring(pan, { toValue: { x: 0, y: 0 }, useNativeDriver: true }).start(),
   });
 
   if (!top) return null;
@@ -54,35 +79,47 @@ export function SwipeDeck({ films, onVote }: Props) {
   const rotate = pan.x.interpolate({ inputRange: [-width, 0, width], outputRange: ['-14deg', '0deg', '14deg'] });
   const likeOpacity = pan.x.interpolate({ inputRange: [20, threshold], outputRange: [0, 1], extrapolate: 'clamp' });
   const nopeOpacity = pan.x.interpolate({ inputRange: [-threshold, -20], outputRange: [1, 0], extrapolate: 'clamp' });
+  const loveOpacity = pan.y.interpolate({ inputRange: [-upThreshold, -20], outputRange: [1, 0], extrapolate: 'clamp' });
 
   return (
     <View style={styles.wrap}>
       <View style={styles.stack}>
         {next ? (
           <View style={[styles.card, styles.behind]}>
-            <Card film={next} />
+            <Card key={next.key} film={next} />
           </View>
         ) : null}
         <Animated.View
-          key={top.imdb_id}
+          key={top.key}
           {...responder.panHandlers}
           style={[styles.card, { transform: [{ translateX: pan.x }, { translateY: pan.y }, { rotate }] }]}>
           <Card film={top} />
           <Animated.View style={[styles.stamp, styles.stampLike, { opacity: likeOpacity }]}>
-            <Text style={[styles.stampText, { color: '#30D158' }]}>WATCH</Text>
+            <Text style={[styles.stampText, { color: GREEN }]}>YES</Text>
           </Animated.View>
           <Animated.View style={[styles.stamp, styles.stampNope, { opacity: nopeOpacity }]}>
-            <Text style={[styles.stampText, { color: '#FF453A' }]}>SKIP</Text>
+            <Text style={[styles.stampText, { color: RED }]}>NO</Text>
           </Animated.View>
+          {allowLove ? (
+            <Animated.View style={[styles.stamp, styles.stampLove, { opacity: loveOpacity }]}>
+              <Text style={[styles.stampText, { color: colors.accent }]}>LOVE IT</Text>
+            </Animated.View>
+          ) : null}
         </Animated.View>
       </View>
       <View style={styles.buttons}>
-        <Pressable onPress={() => fling(false)} style={[styles.round, styles.nope]} accessibilityRole="button"
-          accessibilityLabel={`Skip ${top.title}`}>
-          <Text style={[styles.roundText, { color: '#FF453A' }]}>✕</Text>
+        <Pressable onPress={() => fling('no')} style={[styles.round, styles.nope]} accessibilityRole="button"
+          accessibilityLabel={`No to ${top.title}`}>
+          <Text style={[styles.roundText, { color: RED }]}>✕</Text>
         </Pressable>
-        <Pressable onPress={() => fling(true)} style={[styles.round, styles.like]} accessibilityRole="button"
-          accessibilityLabel={`Watch ${top.title}`}>
+        {allowLove ? (
+          <Pressable onPress={() => fling('love')} style={[styles.round, styles.small]} accessibilityRole="button"
+            accessibilityLabel={`Love ${top.title}`}>
+            <Text style={[styles.roundText, { color: colors.accent, fontSize: 22 }]}>★</Text>
+          </Pressable>
+        ) : null}
+        <Pressable onPress={() => fling('yes')} style={[styles.round, styles.like]} accessibilityRole="button"
+          accessibilityLabel={`Yes to ${top.title}`}>
           <Text style={[styles.roundText, { color: colors.onAccent }]}>♥</Text>
         </Pressable>
       </View>
@@ -90,22 +127,26 @@ export function SwipeDeck({ films, onVote }: Props) {
   );
 }
 
-function Card({ film }: { film: PartyFilm }) {
-  const [logline, setLogline] = useState<string | null | undefined>(loglines.get(film.imdb_id));
+function Card({ film }: { film: DeckFilm }) {
+  const cached = film.imdbID ? loglines.get(film.imdbID) : undefined;
+  const [fetched, setFetched] = useState<string | null | undefined>(cached);
+  const imdbID = film.overview ? null : film.imdbID;
 
   useEffect(() => {
-    if (loglines.has(film.imdb_id)) return;
+    if (!imdbID || loglines.has(imdbID)) return;
     let cancelled = false;
-    getFilm(film.imdb_id)
+    getFilm(imdbID)
       .then((f) => {
-        loglines.set(film.imdb_id, f.logline);
-        if (!cancelled) setLogline(f.logline);
+        loglines.set(imdbID, f.logline);
+        if (!cancelled) setFetched(f.logline);
       })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [film.imdb_id]);
+  }, [imdbID]);
 
-  const meta = [film.year, film.genres.slice(0, 2).join(', '), formatRuntime(film.runtime_minutes)].filter(Boolean).join(' · ');
+  const logline = film.overview || fetched;
+  const meta = [film.year, film.genres.slice(0, 2).join(', '), formatRuntime(film.runtimeMinutes ?? null)]
+    .filter(Boolean).join(' · ');
   return (
     <View style={styles.cardInner}>
       {film.poster ? <Image source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
@@ -121,6 +162,9 @@ function Card({ film }: { film: PartyFilm }) {
   );
 }
 
+const GREEN = '#30D158';
+const RED = '#FF453A';
+
 const styles = StyleSheet.create({
   wrap: { flex: 1 },
   stack: { flex: 1 },
@@ -133,11 +177,13 @@ const styles = StyleSheet.create({
   meta: { fontSize: 14, color: '#D1D1D6' },
   logline: { fontSize: 15, lineHeight: 21, color: '#E4E4E8', marginTop: 4 },
   stamp: { position: 'absolute', top: 36, paddingHorizontal: 12, paddingVertical: 4, borderWidth: 3, borderRadius: 8 },
-  stampLike: { left: 24, borderColor: '#30D158', transform: [{ rotate: '-12deg' }] },
-  stampNope: { right: 24, borderColor: '#FF453A', transform: [{ rotate: '12deg' }] },
+  stampLike: { left: 24, borderColor: GREEN, transform: [{ rotate: '-12deg' }] },
+  stampNope: { right: 24, borderColor: RED, transform: [{ rotate: '12deg' }] },
+  stampLove: { alignSelf: 'center', top: 80, borderColor: colors.accent },
   stampText: { fontSize: 28, fontWeight: '900', letterSpacing: 2 },
-  buttons: { flexDirection: 'row', justifyContent: 'center', gap: 36, paddingVertical: space.xl },
+  buttons: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 28, paddingVertical: space.xl },
   round: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center' },
+  small: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.surfaceRaised },
   nope: { backgroundColor: colors.surfaceRaised },
   like: { backgroundColor: colors.accent },
   roundText: { fontSize: 28, fontWeight: '800' },
