@@ -9,6 +9,7 @@ import { colors, fonts, radius, space } from '@/constants/theme';
 import { formatRuntime, getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
 import type { FilmDetails } from '@/lib/types';
+import { MoreLikeThis } from '@/modules/home';
 
 export default function FilmScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -100,6 +101,8 @@ function FilmBody({ film }: { film: FilmDetails }) {
           <Fact value={film.genres.join(', ')} label="Genres" />
         </View>
       </View>
+
+      <MoreLikeThis imdbID={film.imdbID} />
     </ScrollView>
   );
 }
