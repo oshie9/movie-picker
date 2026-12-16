@@ -40,6 +40,7 @@ export function SearchResults({ query }: { query: string }) {
       contentContainerStyle={styles.list}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
+      contentInsetAdjustmentBehavior="automatic"
       ListEmptyComponent={<Text style={styles.empty}>No films found.</Text>}
       renderItem={({ item }) => {
         const logged = get(item.imdbID);

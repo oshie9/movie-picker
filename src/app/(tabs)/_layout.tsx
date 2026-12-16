@@ -27,6 +27,11 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label>Stats</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="chart.bar.fill" />
       </NativeTabs.Trigger>
+      {/* iOS 26 shows the search tab on its own, at the bottom right, like Apple TV and Music. */}
+      <NativeTabs.Trigger name="search" role="search">
+        <NativeTabs.Trigger.Label>Search</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="magnifyingglass" />
+      </NativeTabs.Trigger>
     </NativeTabs>
   );
 }

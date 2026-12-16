@@ -1,9 +1,9 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useMemo, useState, type ReactNode } from 'react';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, radius } from '@/constants/theme';
+import { colors } from '@/constants/theme';
 import { useLog } from '@/lib/store';
 import type { LogEntry } from '@/lib/types';
 
@@ -12,8 +12,8 @@ import { Backdrop } from './backdrop';
 import { FilterPills, type Filter } from './filter-pills';
 import { MyMoviesHeader } from './header';
 import { PosterCard } from './poster-card';
-import { SearchResults } from './search-results';
 import { hasVisibleInfo, useMyMoviesSettings } from './settings';
+import { sortFilms } from './sort';
 
 const SIDE = 12;
 const GAP = 8;
@@ -22,45 +22,12 @@ export function MyMoviesScreen() {
   const insets = useSafeAreaInsets();
   const { entries } = useLog();
   const scrollY = useSharedValue(0);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const searching = searchOpen && query.trim().length >= 2;
   const glow = entries.find((e) => e.backdrop || e.poster);
-
-  const toggleSearch = useCallback(() => {
-    setSearchOpen((open) => {
-      if (open) setQuery('');
-      return !open;
-    });
-  }, []);
-
-  const header = <MyMoviesHeader searchOpen={searchOpen} onToggleSearch={toggleSearch} />;
 
   return (
     <View style={styles.screen}>
       <Backdrop image={glow ? glow.backdrop ?? glow.poster : null} scrollY={scrollY} />
-      {searchOpen ? (
-        <View style={[styles.top, { paddingTop: insets.top + 12 }]}>
-          {header}
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search or add a film"
-            placeholderTextColor={colors.textSecondary}
-            style={styles.search}
-            returnKeyType="search"
-            clearButtonMode="while-editing"
-            autoCorrect={false}
-            autoFocus
-            accessibilityLabel="Search or add a film"
-          />
-        </View>
-      ) : null}
-      {searching ? (
-        <SearchResults query={query} />
-      ) : (
-        <Grid header={searchOpen ? null : header} scrollY={scrollY} topInset={searchOpen ? 0 : insets.top + 12} />
-      )}
+      <Grid header={<MyMoviesHeader />} scrollY={scrollY} topInset={insets.top + 12} />
     </View>
   );
 }
@@ -88,9 +55,14 @@ function Grid({ header, scrollY, topInset }: GridProps) {
   const { width } = useWindowDimensions();
   const cell = Math.floor((width - SIDE * 2 - GAP * 2) / 3);
 
-  const films = useMemo(() => entries.filter((e) => matches(e, filter)), [entries, filter]);
-  const ids = useMemo(() => films.map((f) => f.imdbID), [films]);
-  const averages = useAverageRatings(ids, hasVisibleInfo(settings) && settings.showAverageRating);
+  const filtered = useMemo(() => entries.filter((e) => matches(e, filter)), [entries, filter]);
+  const ids = useMemo(() => filtered.map((f) => f.imdbID), [filtered]);
+  const needAverages = (hasVisibleInfo(settings) && settings.showAverageRating) || settings.sortKey === 'imdbRating';
+  const averages = useAverageRatings(ids, needAverages);
+  const films = useMemo(
+    () => sortFilms(filtered, settings.sortKey, settings.sortDir, (id) => averages[id]?.r),
+    [filtered, settings.sortKey, settings.sortDir, averages],
+  );
 
   return (
     <Animated.FlatList
@@ -110,7 +82,7 @@ function Grid({ header, scrollY, topInset }: GridProps) {
       }
       ListEmptyComponent={
         <Text style={styles.empty}>
-          {entries.length ? emptyText(filter) : 'Tap the search button to log your first film.'}
+          {entries.length ? emptyText(filter) : 'Tap Search below to find and log your first film.'}
         </Text>
       }
       renderItem={({ item }) => (
@@ -128,12 +100,7 @@ function emptyText(f: Filter) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  top: { paddingHorizontal: SIDE + 2, gap: 14, paddingBottom: 4 },
   listHeader: { paddingHorizontal: SIDE * 2 + 2, marginBottom: 14 },
-  search: {
-    height: 44, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.text,
-    paddingHorizontal: 14, fontSize: 16,
-  },
   pills: { marginHorizontal: -SIDE, marginBottom: 16 },
   grid: { paddingHorizontal: SIDE, gap: GAP + 2 },
   column: { gap: GAP, justifyContent: 'flex-start' },

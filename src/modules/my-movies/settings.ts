@@ -1,6 +1,8 @@
 import Storage from 'expo-sqlite/kv-store';
 import { useSyncExternalStore } from 'react';
 
+import type { SortDir, SortKey } from './sort';
+
 /** Display preferences for the My Movies grid. Owned by the My Movies module. */
 export type MyMoviesSettings = {
   /** Master switch. Off gives a clean, poster-only feed. */
@@ -13,6 +15,9 @@ export type MyMoviesSettings = {
   showYourRating: boolean;
   /** Soft dark fade at the bottom of the poster, behind the text. */
   showFade: boolean;
+  /** Grid order, picked from the sort button. */
+  sortKey: SortKey;
+  sortDir: SortDir;
 };
 
 export const DEFAULT_SETTINGS: MyMoviesSettings = {
@@ -22,6 +27,8 @@ export const DEFAULT_SETTINGS: MyMoviesSettings = {
   showAverageRating: true,
   showYourRating: true,
   showFade: true,
+  sortKey: 'recent',
+  sortDir: 'desc',
 };
 
 const KEY = 'my-movies:settings:v1';

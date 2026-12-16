@@ -4,4 +4,5 @@
  */
 export { MyMoviesScreen } from './screen';
 export { MyMoviesSettingsSection } from './settings-section';
+export { SearchScreen } from './search-screen';
 export { useMyMoviesSettings, type MyMoviesSettings } from './settings';
