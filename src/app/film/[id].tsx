@@ -6,11 +6,11 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import Animated, { useAnimatedRef, useScrollOffset } from 'react-native-reanimated';
 
 import { StarRating } from '@/components/star-rating';
-import { colors, fonts, radius, space } from '@/constants/theme';
+import { colors, radius, space } from '@/constants/theme';
 import { formatRuntime, getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
 import type { FilmDetails } from '@/lib/types';
-import { MoreLikeThis, StretchyBackdrop } from '@/modules/home';
+import { MoreLikeThis, StretchyBackdrop, TitleArt } from '@/modules/home';
 
 const HERO_HEIGHT = 420;
 
@@ -60,7 +60,9 @@ function FilmBody({ film }: { film: FilmDetails }) {
             locations={[0.35, 0.75, 1]} style={StyleSheet.absoluteFill} />
         </StretchyBackdrop>
         <View style={styles.heroBody}>
-          <Text style={styles.title}>{film.title}</Text>
+          <View style={styles.titleArt}>
+            <TitleArt title={film.title} imdbID={film.imdbID} maxWidth={300} maxHeight={120} />
+          </View>
           <Text style={styles.meta}>{meta}</Text>
           <View style={styles.ratings}>
             {film.imdbRating ? <Text style={styles.ratingText}><Text style={{ color: colors.accent }}>★</Text> {film.imdbRating} IMDb</Text> : null}
@@ -132,7 +134,7 @@ const styles = StyleSheet.create({
   muted: { color: colors.textSecondary, fontSize: 15, textAlign: 'center' },
   hero: { height: HERO_HEIGHT, justifyContent: 'flex-end' },
   heroBody: { paddingHorizontal: space.xl },
-  title: { fontFamily: fonts.serif, fontSize: 46, lineHeight: 48, color: colors.text },
+  titleArt: { alignItems: 'flex-start' },
   meta: { fontSize: 14, color: '#D1D1D6', marginTop: 10 },
   ratings: { flexDirection: 'row', gap: space.lg, marginTop: space.sm },
   ratingText: { fontSize: 13, fontWeight: '600', color: colors.text },

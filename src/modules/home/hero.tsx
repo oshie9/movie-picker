@@ -5,13 +5,14 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 
-import { colors, fonts, radius, space } from '@/constants/theme';
+import { colors, radius, space } from '@/constants/theme';
 import { formatRuntime, getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
 import type { FilmDetails } from '@/lib/types';
 
 import { StretchyBackdrop } from './stretchy';
 import { imdbIdFor } from './tmdb';
+import { TitleArt } from './title-art';
 
 export const HERO_HEIGHT = 600;
 
@@ -27,7 +28,7 @@ export type HeroFilm = {
   tmdbId?: number;
 };
 
-/** Full-bleed banner at the top of Home: backdrop, serif title, details row, IMDb logline, pill buttons. */
+/** Full-bleed banner at the top of Home: backdrop, title logo, details row, IMDb logline, pill buttons. */
 export function Hero({ film, eyebrow, scrollY }: { film: HeroFilm; eyebrow: string; scrollY: SharedValue<number> }) {
   const router = useRouter();
   const { get, update, remove } = useLog();
@@ -77,7 +78,9 @@ export function Hero({ film, eyebrow, scrollY }: { film: HeroFilm; eyebrow: stri
       </StretchyBackdrop>
       <View style={styles.body}>
         <Text style={styles.eyebrow}>{eyebrow}</Text>
-        <Text style={styles.title} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>{film.title}</Text>
+        <View style={styles.titleArt}>
+          <TitleArt title={film.title} imdbID={film.imdbID} tmdbId={film.tmdbId} maxWidth={300} maxHeight={120} />
+        </View>
         <View style={styles.metaRow}>
           <Text style={styles.meta}>{meta}</Text>
           {full?.imdbRating ? (
@@ -134,7 +137,8 @@ const styles = StyleSheet.create({
   hero: { height: HERO_HEIGHT, justifyContent: 'flex-end' },
   body: { paddingHorizontal: space.xl, paddingBottom: space.sm },
   eyebrow: { fontSize: 11, fontWeight: '700', letterSpacing: 1.5, color: colors.accent },
-  title: { fontFamily: fonts.serif, fontSize: 46, lineHeight: 50, color: colors.text, marginTop: space.sm },
+  titleArt: { marginTop: space.md, alignItems: 'flex-start' },
+  title: { fontSize: 40, lineHeight: 44, fontWeight: '800', letterSpacing: -0.8, color: colors.text, marginTop: space.sm },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.sm },
   meta: { fontSize: 14, fontWeight: '500', color: '#D1D1D6' },
   logline: { fontSize: 15, lineHeight: 21, color: '#E4E4E8', marginTop: space.md },
