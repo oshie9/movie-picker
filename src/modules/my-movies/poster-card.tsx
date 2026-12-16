@@ -28,36 +28,38 @@ export const PosterCard = memo(function PosterCard({ entry, averageRating, setti
   const shadow = settings.showFade ? null : styles.shadow;
 
   return (
-    <Link href={{ pathname: '/film/[id]', params: { id: entry.imdbID } }} asChild>
-      <Pressable style={[styles.card, { width }]} accessibilityLabel={label(entry, averageRating)}>
-        {entry.poster ? (
-          <Image source={entry.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} recyclingKey={entry.imdbID} />
-        ) : (
-          <Text style={styles.fallback} numberOfLines={4}>{entry.title}</Text>
-        )}
+    <View style={[styles.cell, { width, height: Math.round(width * 1.5) }]}>
+      <Link href={{ pathname: '/film/[id]', params: { id: entry.imdbID } }} asChild>
+        <Pressable style={styles.card} accessibilityLabel={label(entry, averageRating)}>
+          {entry.poster ? (
+            <Image source={entry.poster} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" transition={200} recyclingKey={entry.imdbID} />
+          ) : (
+            <Text style={styles.fallback} numberOfLines={4}>{entry.title}</Text>
+          )}
 
-        {info && entry.poster ? (
-          <>
-            {settings.showFade ? (
-              <LinearGradient colors={FADE} locations={FADE_STOPS} style={styles.fade} pointerEvents="none" />
-            ) : null}
-            <View style={styles.text} pointerEvents="none">
-              {settings.showTitle ? (
-                <Text style={[styles.title, shadow]} numberOfLines={2}>{entry.title}</Text>
+          {info && entry.poster ? (
+            <>
+              {settings.showFade ? (
+                <LinearGradient colors={FADE} locations={FADE_STOPS} style={styles.fade} pointerEvents="none" />
               ) : null}
-              {year || avg ? (
-                <Text style={[styles.meta, shadow]} numberOfLines={1}>
-                  {year}
-                  {year && avg ? '  ' : ''}
-                  {avg ? `★ ${avg}` : ''}
-                </Text>
-              ) : null}
-              {yours ? <Text style={[styles.yours, shadow]} numberOfLines={1}>{yours}</Text> : null}
-            </View>
-          </>
-        ) : null}
-      </Pressable>
-    </Link>
+              <View style={styles.text} pointerEvents="none">
+                {settings.showTitle ? (
+                  <Text style={[styles.title, shadow]} numberOfLines={2}>{entry.title}</Text>
+                ) : null}
+                {year || avg ? (
+                  <Text style={[styles.meta, shadow]} numberOfLines={1}>
+                    {year}
+                    {year && avg ? '  ' : ''}
+                    {avg ? `★ ${avg}` : ''}
+                  </Text>
+                ) : null}
+                {yours ? <Text style={[styles.yours, shadow]} numberOfLines={1}>{yours}</Text> : null}
+              </View>
+            </>
+          ) : null}
+        </Pressable>
+      </Link>
+    </View>
   );
 });
 
@@ -70,8 +72,9 @@ function label(e: LogEntry, avg: string | null | undefined) {
 }
 
 const styles = StyleSheet.create({
+  cell: { flexShrink: 0, flexGrow: 0 },
   card: {
-    aspectRatio: 2 / 3,
+    flex: 1,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     overflow: 'hidden',
