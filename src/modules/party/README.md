@@ -18,13 +18,15 @@ Owns the **Party** tab and the pages it opens:
   - `final-three.tsx`: every film everyone said yes to (or the closest three) as Apple Wallet passes;
     the chosen pass's artwork, blurred, tints the page. "Choose for Us" spins through and lands.
   - `hold-button.tsx`: press and hold to lock in; a ring fills with faster, firmer haptic ticks.
-  - `reveal.tsx`: the winner on a pedestal, like an Apple TV Top Chart No. 1: spotlight, a giant "1",
-    the poster rises onto a lit stage with a reflection and lands with a thud, a gloss sweeps across,
-    then laurels "No. 1 Tonight", the title logo and how everyone voted.
-- `swipe-deck.tsx`: the shared swipe card stack used by both party kinds. Apple TV layout: a clean
-  2:3 poster with only the title and one line of details under it; the info button opens the plot and
-  details in a sheet. Each card owns its own position value and the top two posters render as one keyed
-  list, so a picked card never flashes back and the next poster never reloads.
+  - `reveal.tsx`: the winner page: light falls, a ring of light sweeps in, a pedestal rises and the
+    poster settles onto it with a thud; laurels "The Winner", party consensus with avatars, and
+    Where to Watch (TMDB watch page), My List (adds to the watchlist) and ⓘ.
+  - `ambient.tsx`: cinema light behind the swipe stack from the current film's artwork.
+- `swipe-deck.tsx`: the shared swipe stack used by both party kinds. Gestures and motion run on the
+  UI thread (Gesture Handler v3 + Reanimated), and which card is on top is tracked there too, so the
+  next card is promoted in the same frame the last one leaves. Active card with a warm rim (green or
+  red as it heads off), two cards fanned behind it, glass ✕ and glowing heart buttons, tap a card for
+  the plot sheet, double-tap to love.
 - `room-screen.tsx`: the online party (`/room/[id]`): lobby, swiping, match, shortlist. Edge-swipe back is off while swiping.
 
 Route files in `src/app/` only re-export these screens.

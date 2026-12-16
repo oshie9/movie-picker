@@ -15,6 +15,7 @@ import { SwipeDeck, type Choice, type DeckFilm } from '../swipe-deck';
 import { buildLocalDeck, drawOne, shuffledFor } from './deck';
 import { FinalThree, FinalThreeBackground, type FinalCard } from './final-three';
 import { HoldButton } from './hold-button';
+import { Ambient } from './ambient';
 import { MatchPill, type MatchEvent } from './match-pill';
 import { Reveal, type Winner } from './reveal';
 import { clearSession, loadSession, saveSession, swipesSoFar, type Game } from './session';
@@ -125,8 +126,16 @@ export function LocalPartyScreen() {
         name={game.players[p]}
         order={game.orders[p]}
         choices={game.choices[p]}
+        player={p}
+        players={game.players.length}
         isMatch={isMatch}
-        onChange={(choices) => setGame({ ...game, choices: game.choices.map((c, i) => (i === p ? choices : c)) })}
+        onPick={(key, choice) => setGame((g) => {
+          if (!g) return g;
+          const mine = { ...g.choices[p] };
+          if (choice) mine[key] = choice;
+          else delete mine[key];
+          return { ...g, choices: g.choices.map((c, i) => (i === p ? mine : c)) };
+        })}
         allowLove={settings.loveSwipe}
         onDone={() => {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -206,13 +215,16 @@ function Handoff({ name, first, count, onReady }: { name: string; first: boolean
   );
 }
 
-function Swiping({ name, order, choices, isMatch, onChange, onDone, allowLove }: {
+function Swiping({ name, player, players, order, choices, isMatch, onPick, onDone, allowLove }: {
   name: string;
+  player: number;
+  players: number;
   allowLove: boolean;
   order: DeckFilm[];
   choices: Record<string, Choice>;
   isMatch: (film: DeckFilm) => boolean;
-  onChange: (choices: Record<string, Choice>) => void;
+  /** Records (or, with null, clears) one choice. Safe to call several times between renders. */
+  onPick: (key: string, choice: Choice | null) => void;
   onDone: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -221,44 +233,65 @@ function Swiping({ name, order, choices, isMatch, onChange, onDone, allowLove }:
   const remaining = order.filter((f) => !choices[f.key]);
   const done = order.length - remaining.length;
 
-  // Thin progress line that glides rather than jumps (scaled on the native thread).
-  const [progress] = useState(() => new Animated.Value(done / Math.max(order.length, 1)));
+  // This player has seen every film: hand on.
+  const finished = order.length > 0 && done >= order.length;
   useEffect(() => {
-    Animated.timing(progress, { toValue: done / Math.max(order.length, 1), duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [done, order.length, progress]);
+    if (finished) onDone();
+    // onDone is a fresh function each render; only the moment of finishing matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished]);
 
   const choose = (film: DeckFilm, choice: Choice) => {
-    const next = { ...choices, [film.key]: choice };
-    onChange(next);
+    onPick(film.key, choice);
     setHistory((h) => [...h, film.key]);
     if (choice !== 'no' && isMatch(film)) setMatch((m) => ({ id: (m?.id ?? 0) + 1, title: film.title }));
-    if (Object.keys(next).length >= order.length) onDone();
   };
 
   const undo = () => {
     const last = history[history.length - 1];
     if (!last) return;
     Haptics.selectionAsync();
-    const next = { ...choices };
-    delete next[last];
-    onChange(next);
+    onPick(last, null);
     setHistory((h) => h.slice(0, -1));
   };
 
   return (
-    <View style={{ flex: 1, paddingTop: insets.top + 6, paddingHorizontal: space.lg, paddingBottom: insets.bottom }}>
-      <View style={styles.swipeTop}>
-        <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={styles.swipeName} numberOfLines={1}>{name}</Text>
-          <Text style={styles.swipeCount}>{Math.min(done + 1, order.length)} of {order.length}</Text>
+    <View style={{ flex: 1 }}>
+      <Ambient film={remaining[0]} />
+      <View style={{ flex: 1, paddingTop: insets.top + 4, paddingHorizontal: space.lg, paddingBottom: Math.max(insets.bottom, 12) }}>
+        <View style={styles.swipeTop}>
+          <View style={styles.swipeTitle}>
+            <SymbolView name="person.2" size={22} weight="light" tintColor={colors.text} />
+            <Text style={styles.swipeName} numberOfLines={1}>{name}</Text>
+            <Text style={styles.swipeCount}>
+              {players > 1 ? `Player ${player + 1} of ${players}  ·  ` : ''}{Math.min(done + 1, order.length)} of {order.length}
+            </Text>
+          </View>
+          <GlassIcon symbol="arrow.uturn.backward" label="Undo last swipe" onPress={undo} disabled={!history.length}
+            style={styles.undo} />
         </View>
-        <GlassIcon symbol="arrow.uturn.backward" label="Undo last swipe" onPress={undo} disabled={!history.length} />
+        <Segments players={players} player={player} fraction={order.length ? done / order.length : 0} />
+        <SwipeDeck films={remaining} onChoose={choose} allowLove={allowLove} />
       </View>
-      <View style={styles.progressTrack}>
-        <Animated.View style={[styles.progressFill, { transform: [{ scaleX: progress }] }]} />
-      </View>
-      <SwipeDeck films={remaining} onChoose={choose} allowLove={allowLove} />
       <MatchPill event={match} top={insets.top + 4} />
+    </View>
+  );
+}
+
+/** One segment per player, like the page dots in Apple TV: done ones full, yours filling as you go. */
+function Segments({ players, player, fraction }: { players: number; player: number; fraction: number }) {
+  const [fill] = useState(() => new Animated.Value(fraction));
+  useEffect(() => {
+    Animated.timing(fill, { toValue: fraction, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [fraction, fill]);
+  return (
+    <View style={styles.segments}>
+      {Array.from({ length: players }, (_, i) => (
+        <View key={i} style={[styles.segment, i === player && styles.segmentNow]}>
+          {i < player ? <View style={styles.segmentFill} /> : null}
+          {i === player ? <Animated.View style={[styles.segmentFill, { transform: [{ scaleX: fill }] }]} /> : null}
+        </View>
+      ))}
     </View>
   );
 }
@@ -326,7 +359,14 @@ function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; o
     if (!card) return;
     // Let go into darkness, then the reveal takes over.
     Animated.timing(fade, { toValue: 0, duration: 520, easing: Easing.in(Easing.quad), useNativeDriver: true })
-      .start(() => onLock({ ...card, players: everyone }));
+      .start(() => onLock({
+        ...card,
+        players: everyone,
+        fans: game.players.filter((_, i) => {
+          const c = game.choices[i]?.[card.film.key];
+          return c === 'yes' || c === 'love';
+        }),
+      }));
   };
 
   if (!cards.length) {
@@ -383,11 +423,15 @@ const styles = StyleSheet.create({
   close: { position: 'absolute', left: space.lg },
   h1: { fontFamily: fonts.serif, fontSize: 38, lineHeight: 42, color: colors.text },
   lead: { fontSize: 15, lineHeight: 22, color: colors.textSecondary, marginTop: space.sm },
-  swipeTop: { flexDirection: 'row', alignItems: 'center', height: 40, paddingLeft: 36 },
-  swipeName: { fontSize: 15, fontWeight: '600', color: colors.text },
-  swipeCount: { fontSize: 12, color: colors.textSecondary, fontVariant: ['tabular-nums'] },
-  progressTrack: { height: 2, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.12)', marginTop: space.sm, marginBottom: space.md, overflow: 'hidden' },
-  progressFill: { height: 2, width: '100%', backgroundColor: colors.text, transformOrigin: 'left' },
+  swipeTop: { height: 74, justifyContent: 'center' },
+  swipeTitle: { alignItems: 'center', gap: 2, paddingHorizontal: 56 },
+  swipeName: { fontSize: 22, fontWeight: '700', letterSpacing: -0.3, color: colors.text },
+  swipeCount: { fontSize: 13, color: colors.textSecondary, fontVariant: ['tabular-nums'] },
+  undo: { position: 'absolute', right: 0, top: 2 },
+  segments: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10, marginBottom: 8 },
+  segment: { width: 34, height: 3, borderRadius: 1.5, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
+  segmentNow: { width: 52 },
+  segmentFill: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: colors.text, transformOrigin: 'left' },
   resultsTitle: { textAlign: 'center', paddingHorizontal: space.xl },
   textButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, height: 44, marginTop: space.md },
   textButtonLabel: { fontSize: 16, fontWeight: '600', color: colors.text },
