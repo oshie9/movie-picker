@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,7 +32,14 @@ export function PartyRoomScreen() {
   // The lobby and the match screen run artwork up under a see-through header.
   const immersive = !!state && (state.party.status === 'lobby' || !!state.party.winner_imdb_id);
   // Mid-swipe, an edge swipe must not pop the room. Your votes are saved online either way.
-  const swiping = !!state && state.party.status !== 'lobby' && !state.party.winner_imdb_id;
+  const swiping = !!state && state.party.status === 'swiping' && !state.party.winner_imdb_id;
+  const navigation = useNavigation();
+  usePreventRemove(swiping, ({ data }) => {
+    Alert.alert('Leave This Party?', 'Your swipes are saved. You can come back from the Party tab.', [
+      { text: 'Stay', style: 'cancel' },
+      { text: 'Leave', onPress: () => navigation.dispatch(data.action) },
+    ]);
+  });
   return (
     <View style={styles.screen}>
       <Stack.Screen
