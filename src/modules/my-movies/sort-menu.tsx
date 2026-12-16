@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import { Host, Image, Menu, Picker, Text } from '@expo/ui/swift-ui';
 import { buttonStyle, labelStyle, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
 
@@ -17,6 +18,7 @@ export function SortMenu() {
   const active = sortKey !== 'recent' || sortDir !== 'desc';
 
   const chooseKey = (key: SortKey) => {
+    Haptics.selectionAsync();
     if (key === sortKey) {
       setMyMoviesSetting('sortDir', sortDir === 'asc' ? 'desc' : 'asc');
       return;
@@ -50,7 +52,10 @@ export function SortMenu() {
         <Picker<string>
           label="Order"
           selection={sortDir}
-          onSelectionChange={(d) => setMyMoviesSetting('sortDir', d as SortDir)}
+          onSelectionChange={(d) => {
+            Haptics.selectionAsync();
+            setMyMoviesSetting('sortDir', d as SortDir);
+          }}
           modifiers={[pickerStyle('inline')]}
         >
           {order.map((d) => (

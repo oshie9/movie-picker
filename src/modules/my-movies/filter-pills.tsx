@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { colors, radius } from '@/constants/theme';
@@ -20,7 +21,10 @@ export function FilterPills({ value, onChange, inset }: Props) {
         return (
           <Pressable
             key={f}
-            onPress={() => onChange(f)}
+            onPress={() => {
+              if (!active) Haptics.selectionAsync();
+              onChange(f);
+            }}
             style={[styles.pill, active && styles.pillActive]}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}

@@ -1,8 +1,10 @@
+import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link } from 'expo-router';
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { colors, fonts, radius } from '@/constants/theme';
 import { starString } from '@/lib/store';
@@ -26,11 +28,22 @@ export const PosterCard = memo(function PosterCard({ entry, averageRating, setti
   const avg = settings.showAverageRating && averageRating ? averageRating : null;
   const yours = settings.showYourRating ? starString(entry.rating) : '';
   const shadow = settings.showFade ? null : styles.shadow;
+  // Same press feel as Party: a quick spring down to 96% and a soft tick.
+  const press = useSharedValue(0);
+  const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 - press.get() * 0.04 }] }));
 
   return (
-    <View style={[styles.cell, { width, height: Math.round(width * 1.5) }]}>
+    <Animated.View style={[styles.cell, { width, height: Math.round(width * 1.5) }, pressStyle]}>
       <Link href={{ pathname: '/film/[id]', params: { id: entry.imdbID } }} asChild>
-        <Pressable style={styles.card} accessibilityLabel={label(entry, averageRating)}>
+        <Pressable
+          style={styles.card}
+          accessibilityLabel={label(entry, averageRating)}
+          onPressIn={() => {
+            press.set(withSpring(1, { damping: 20, stiffness: 400 }));
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
+          }}
+          onPressOut={() => press.set(withSpring(0, { damping: 18, stiffness: 300 }))}
+        >
           {entry.poster ? (
             <Image source={entry.poster} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" transition={200} recyclingKey={entry.imdbID} />
           ) : (
@@ -59,7 +72,7 @@ export const PosterCard = memo(function PosterCard({ entry, averageRating, setti
           ) : null}
         </Pressable>
       </Link>
-    </View>
+    </Animated.View>
   );
 });
 
