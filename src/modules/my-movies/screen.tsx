@@ -13,8 +13,8 @@ import { PosterCard } from './poster-card';
 import { SearchResults } from './search-results';
 import { hasVisibleInfo, useMyMoviesSettings } from './settings';
 
-const SIDE = 16;
-const GAP = 10;
+const SIDE = 12;
+const GAP = 8;
 
 export function MyMoviesScreen() {
   const insets = useSafeAreaInsets();
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14, fontSize: 16,
   },
   pills: { marginHorizontal: -SIDE, marginBottom: 16 },
-  grid: { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 32, gap: GAP + 4 },
-  column: { gap: GAP },
+  grid: { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 32, gap: GAP + 2 },
+  column: { gap: GAP, justifyContent: 'flex-start' },
   empty: { color: colors.textSecondary, fontSize: 15, textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
 });
