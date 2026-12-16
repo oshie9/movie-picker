@@ -1,147 +1,234 @@
+import { BlurView } from 'expo-blur';
+import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
+import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useState } from 'react';
 import {
-  ActivityIndicator, Alert, Animated, KeyboardAvoidingView, Pressable, Share, StyleSheet, Text, TextInput, View,
+  ActionSheetIOS, ActivityIndicator, Alert, KeyboardAvoidingView, Pressable, ScrollView, Share, StyleSheet, Text, TextInput,
+  useWindowDimensions, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 
 import { Button } from '@/components/button';
-import { ScreenTitle } from '@/components/screen-title';
-import { StretchyHeader, useStretchyScroll } from '@/components/stretchy-header';
-import { colors, fonts, radius, space } from '@/constants/theme';
+import { colors, radius, space } from '@/constants/theme';
 import { useAccount } from '@/lib/account';
 import { createParty, joinParty } from '@/lib/party';
-import { useLog } from '@/lib/store';
 import { errorText } from '@/lib/supabase';
 
-const HEADER_HEIGHT = 250;
+import { Carousel } from './landing/carousel';
+
+const GOLD = '#E8B96A';
 // The tab bar floats over the page, so leave room under the last card.
 const TAB_BAR_SPACE = 80;
 
 export function PartyScreen() {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { status, error, retry } = useAccount();
-  const { entries } = useLog();
-  const { scrollY, scrollProps } = useStretchyScroll();
-  // Something you want to watch makes a good party backdrop.
-  const art =
-    entries.find((e) => e.status === 'watchlist' && e.backdrop)?.backdrop ??
-    entries.find((e) => e.backdrop)?.backdrop ??
-    null;
-
-  let body;
-  if (status === 'off') {
-    body = (
-      <Text style={styles.text}>
-        Playing on separate phones and adding friends need a one-time setup (see “Friends and parties setup” in the
-        project’s README). Pass the phone works right now.
-      </Text>
-    );
-  } else if (status === 'loading') {
-    body = <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />;
-  } else if (status === 'error') {
-    body = (
-      <View style={{ gap: space.lg }}>
-        <Text style={styles.text}>{error ?? 'Could not reach the server.'}</Text>
-        <Button title="Try again" onPress={retry} variant="secondary" style={{ alignSelf: 'flex-start' }} />
-      </View>
-    );
-  } else if (status === 'needs-name') {
-    body = <NameStep />;
-  } else {
-    body = <Hub />;
-  }
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <Animated.ScrollView
+      <ScrollView
         style={styles.screen}
         contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_SPACE }}
         scrollIndicatorInsets={{ bottom: insets.bottom + TAB_BAR_SPACE }}
-        keyboardShouldPersistTaps="handled"
-        {...scrollProps}>
-        <StretchyHeader scrollY={scrollY} height={HEADER_HEIGHT + insets.top} image={art}>
-          <View style={styles.headerText}>
-            <ScreenTitle>Party</ScreenTitle>
-            <Text style={styles.subtitle}>Pick tonight’s film with friends</Text>
+        contentInsetAdjustmentBehavior="never"
+        keyboardShouldPersistTaps="handled">
+        <Spotlight width={width} />
+        <View style={{ paddingTop: insets.top + 18 }}>
+          <Hero />
+          <View style={{ marginTop: 26 }}>
+            <Carousel width={width} />
           </View>
-        </StretchyHeader>
-        <View style={styles.body}>
-          <LocalPartyCard />
-          <Text style={styles.section}>On everyone’s phone</Text>
-          {body}
+          <View style={styles.body}>
+            <HostJoin />
+            <HowItWorks />
+            {status === 'ready' ? <Hub /> : null}
+            {status === 'error' ? (
+              <View style={{ gap: space.md, marginTop: space.xxl, alignItems: 'center' }}>
+                <Text style={[styles.text, { textAlign: 'center' }]}>{error ?? 'Couldn’t reach the server.'}</Text>
+                <Button title="Try Again" onPress={retry} variant="secondary" />
+              </View>
+            ) : null}
+          </View>
         </View>
-      </Animated.ScrollView>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-/** Pass-the-phone party: works on one phone with no account. */
-function LocalPartyCard() {
+/** Light pouring down from above the screen. It reaches well above the top, so pulling down shows more light, not an edge. */
+function Spotlight({ width }: { width: number }) {
+  const h = 900;
   return (
-    <View style={[styles.card, styles.partyCard]}>
-      <Text style={styles.eyebrow}>ONE IPHONE</Text>
-      <Text style={styles.partyTitle}>Pass the phone</Text>
-      <Text style={styles.cardText}>
-        Take turns swiping through the same films. Anything everyone says yes to becomes a match.
-      </Text>
-      <Button title="Get Started" onPress={() => router.push('/pass-the-phone')} />
+    <View pointerEvents="none" style={[styles.spot, { width, height: h, top: -400 }]}>
+      <Svg width={width} height={h}>
+        <Defs>
+          <RadialGradient id="beam" cx="50%" cy="44%" rx="42%" ry="56%">
+            <Stop offset="0" stopColor={GOLD} stopOpacity={0.42} />
+            <Stop offset="0.35" stopColor={GOLD} stopOpacity={0.14} />
+            <Stop offset="1" stopColor={GOLD} stopOpacity={0} />
+          </RadialGradient>
+          <RadialGradient id="core" cx="50%" cy="44%" rx="12%" ry="30%">
+            <Stop offset="0" stopColor="#FFF4DE" stopOpacity={0.5} />
+            <Stop offset="1" stopColor="#FFF4DE" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Ellipse cx={width / 2} cy={h * 0.44} rx={width * 0.62} ry={h * 0.56} fill="url(#beam)" />
+        <Ellipse cx={width / 2} cy={h * 0.44} rx={width * 0.16} ry={h * 0.3} fill="url(#core)" />
+      </Svg>
     </View>
   );
 }
 
-function NameStep() {
-  const { saveName } = useAccount();
-  const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
+function Hero() {
+  return (
+    <View style={styles.hero}>
+      <SymbolView name="person.3" size={40} weight="light" tintColor={GOLD} />
+      <Text style={styles.title} accessibilityRole="header">Party</Text>
+      <Text style={styles.subtitle}>FIND YOUR NEXT MOVIE TOGETHER.</Text>
+    </View>
+  );
+}
 
-  const submit = async () => {
-    setBusy(true);
+/** Makes sure the online account is ready, asking for a name the first time. Resolves false if it can't be. */
+async function ensureOnline(status: string, saveName: (name: string) => Promise<unknown>): Promise<boolean> {
+  if (status === 'ready') return true;
+  if (status === 'off') {
+    Alert.alert('Online Parties Aren’t Set Up Yet', 'Use One iPhone for now: everyone takes turns on this phone.');
+    return false;
+  }
+  if (status === 'needs-name') {
+    return new Promise((resolve) => {
+      Alert.prompt('What should friends call you?', 'Your name is shown to everyone in the party.', [
+        { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+        {
+          text: 'Continue',
+          onPress: (value?: string) => {
+            if (!value?.trim()) return resolve(false);
+            saveName(value.trim()).then(() => resolve(true), (e) => {
+              Alert.alert('Couldn’t Create Your Account', errorText(e));
+              resolve(false);
+            });
+          },
+        },
+      ], 'plain-text');
+    });
+  }
+  Alert.alert('Still Connecting', 'Try again in a moment.');
+  return false;
+}
+
+function HostJoin() {
+  const { status, saveName } = useAccount();
+  const [busy, setBusy] = useState<'host' | 'join' | null>(null);
+  const openParty = (id: string) => router.push({ pathname: '/room/[id]', params: { id } });
+
+  const hostOnline = async () => {
+    if (!(await ensureOnline(status, saveName))) return;
+    setBusy('host');
     try {
-      await saveName(name);
+      openParty((await createParty()).id);
     } catch (e) {
-      Alert.alert('Could not create your account', errorText(e));
+      Alert.alert('Couldn’t Start a Party', errorText(e));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
+  const host = () => {
+    Haptics.selectionAsync();
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title: 'Host a Party',
+        message: 'Pass one iPhone around, or everyone swipes on their own phone.',
+        options: ['One iPhone', 'Everyone’s Phones', 'Cancel'],
+        cancelButtonIndex: 2,
+      },
+      (i) => {
+        if (i === 0) router.push('/pass-the-phone');
+        else if (i === 1) hostOnline();
+      },
+    );
+  };
+
+  const join = async () => {
+    Haptics.selectionAsync();
+    if (!(await ensureOnline(status, saveName))) return;
+    Alert.prompt('Join a Party', 'Enter the 4-letter code from the host.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Join',
+        onPress: async (value?: string) => {
+          const code = (value ?? '').trim().toUpperCase();
+          if (code.length < 4) return;
+          setBusy('join');
+          try {
+            openParty((await joinParty(code)).id);
+          } catch (e) {
+            Alert.alert('Couldn’t Join', errorText(e));
+          } finally {
+            setBusy(null);
+          }
+        },
+      },
+    ], 'plain-text', '', 'default');
+  };
+
   return (
-    <View style={[styles.card, { marginTop: space.lg }]}>
-      <Text style={styles.cardTitle}>What should friends call you?</Text>
-      <Text style={styles.cardText}>
-        This creates your account on this phone and shares your films with the friends you add.
-      </Text>
-      <TextInput
-        value={name}
-        onChangeText={setName}
-        placeholder="Your name"
-        placeholderTextColor={colors.textTertiary}
-        style={styles.input}
-        autoCapitalize="words"
-        autoComplete="name"
-        textContentType="givenName"
-        returnKeyType="done"
-        onSubmitEditing={submit}
-        maxLength={40}
-        accessibilityLabel="Your name"
-      />
-      <Button title="Continue" onPress={submit} busy={busy} disabled={!name.trim()} />
+    <View style={styles.actions}>
+      <Pressable onPress={host} disabled={!!busy} accessibilityRole="button" accessibilityLabel="Host Party"
+        style={({ pressed }) => [styles.action, styles.hostAction, pressed && styles.pressed]}>
+        {busy === 'host' ? <ActivityIndicator color="#111" /> : <SymbolView name="person.3" size={26} weight="regular" tintColor="#111" />}
+        <Text style={[styles.actionText, { color: '#111' }]}>Host Party</Text>
+      </Pressable>
+      <Pressable onPress={join} disabled={!!busy} accessibilityRole="button" accessibilityLabel="Join Party"
+        style={({ pressed }) => [styles.action, styles.joinAction, pressed && styles.pressed]}>
+        <BlurView intensity={30} tint="systemChromeMaterialDark" style={StyleSheet.absoluteFill} />
+        {busy === 'join' ? <ActivityIndicator color={colors.text} /> : <SymbolView name="rectangle.portrait.and.arrow.right" size={24} weight="regular" tintColor={colors.text} />}
+        <Text style={styles.actionText}>Join Party</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function HowItWorks() {
+  const explain = () =>
+    Alert.alert('How It Works', '1. Host a party on one iPhone, or share a code so everyone joins on their own.\n\n2. Everyone swipes right on films they’d watch tonight.\n\n3. Films everyone likes become matches. Lock in the winner and enjoy the show.');
+  const steps: { symbol: SFSymbol; label: string }[] = [
+    { symbol: 'person.3', label: 'Pick with\nfriends' },
+    { symbol: 'hand.tap', label: 'Swipe &\nvote' },
+    { symbol: 'star', label: 'Find\nthe one' },
+  ];
+  return (
+    <View style={{ marginTop: 34 }}>
+      <Pressable onPress={explain} style={styles.howHeader} accessibilityRole="button" hitSlop={8}>
+        <View style={styles.howLine} />
+        <Text style={styles.howTitle}>HOW IT WORKS</Text>
+        <SymbolView name="chevron.right" size={11} weight="semibold" tintColor={colors.textSecondary} />
+        <View style={styles.howLine} />
+      </Pressable>
+      <View style={styles.howRow}>
+        {steps.map((step, i) => (
+          <View key={step.label} style={[styles.howStep, i > 0 && styles.howDivider]}>
+            <SymbolView name={step.symbol} size={26} weight="light" tintColor={colors.text} />
+            <Text style={styles.howLabel}>{step.label}</Text>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
 
 function Hub() {
   const { profile, friends, addFriend, saveName } = useAccount();
-  const [partyCode, setPartyCode] = useState('');
   const [friendCode, setFriendCode] = useState('');
-  const [busy, setBusy] = useState<'start' | 'join' | 'friend' | null>(null);
+  const [busy, setBusy] = useState<'friend' | null>(null);
 
   if (!profile) return null;
 
-  const openParty = (id: string) => router.push({ pathname: '/room/[id]', params: { id } });
-
-  const run = async (kind: 'start' | 'join' | 'friend', task: () => Promise<void>, failTitle: string) => {
+  const run = async (kind: 'friend', task: () => Promise<void>, failTitle: string) => {
     setBusy(kind);
     try {
       await task();
@@ -152,13 +239,6 @@ function Hub() {
     }
   };
 
-  const start = () => run('start', async () => openParty((await createParty()).id), 'Could not start a party');
-  const join = () =>
-    run('join', async () => {
-      const party = await joinParty(partyCode);
-      setPartyCode('');
-      openParty(party.id);
-    }, 'Could not join');
   const add = () =>
     run('friend', async () => {
       const friend = await addFriend(friendCode);
@@ -179,31 +259,6 @@ function Hub() {
 
   return (
     <>
-      <View style={styles.card}>
-        <Text style={styles.eyebrow}>SEPARATE PHONES</Text>
-        <Text style={styles.partyTitle}>Party with a code</Text>
-        <Text style={styles.cardText}>
-          Start a party, share the code, and everyone swipes the same films at once. The first film you all like wins.
-        </Text>
-        <Button title="Start a party" onPress={start} busy={busy === 'start'} />
-        <View style={styles.row}>
-          <TextInput
-            value={partyCode}
-            onChangeText={(t) => setPartyCode(t.toUpperCase())}
-            placeholder="Party code"
-            placeholderTextColor={colors.textTertiary}
-            style={[styles.input, styles.codeInput]}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            maxLength={4}
-            returnKeyType="go"
-            onSubmitEditing={join}
-            accessibilityLabel="Party code"
-          />
-          <Button title="Join" onPress={join} variant="secondary" busy={busy === 'join'} disabled={partyCode.trim().length < 4} />
-        </View>
-      </View>
-
       <Text style={styles.section}>Friends</Text>
       <View style={styles.card}>
         <View style={styles.codeRow}>
@@ -252,7 +307,7 @@ function Hub() {
 
       <Pressable onPress={rename} style={styles.footer} accessibilityRole="button">
         <Text style={styles.footerText}>
-          Signed in as <Text style={{ color: colors.text }}>{profile.name}</Text> · <Text style={{ color: colors.accent }}>Change name</Text>
+          Signed in as <Text style={{ color: colors.text }}>{profile.name}</Text> · <Text style={{ color: GOLD }}>Change Name</Text>
         </Text>
       </Pressable>
     </>
@@ -260,16 +315,32 @@ function Hub() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  headerText: { paddingHorizontal: space.xl, paddingBottom: space.xs },
-  subtitle: { fontSize: 15, color: '#D1D1D6', marginTop: 2 },
+  screen: { flex: 1, backgroundColor: '#050505' },
+  spot: { position: 'absolute', left: 0 },
+  hero: { alignItems: 'center', gap: 6 },
+  title: { fontSize: 64, lineHeight: 72, fontWeight: '700', letterSpacing: -1.6, color: '#F7F3EC', marginTop: 4 },
+  subtitle: { fontSize: 12, fontWeight: '500', letterSpacing: 3.4, color: 'rgba(235,235,245,0.7)' },
   body: { paddingHorizontal: space.xl },
+  actions: { flexDirection: 'row', gap: 12, marginTop: 22 },
+  action: {
+    flex: 1, height: 84, borderRadius: 28, alignItems: 'center', justifyContent: 'center', gap: 6, overflow: 'hidden',
+  },
+  hostAction: {
+    backgroundColor: '#F1EBE1',
+    shadowColor: '#FFC978', shadowOpacity: 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 0 },
+  },
+  joinAction: { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.18)' },
+  actionText: { fontSize: 17, fontWeight: '600', color: colors.text },
+  pressed: { transform: [{ scale: 0.97 }], opacity: 0.9 },
+  howHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  howLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.14)' },
+  howTitle: { fontSize: 13, fontWeight: '500', letterSpacing: 3, color: colors.textSecondary },
+  howRow: { flexDirection: 'row', marginTop: 22 },
+  howStep: { flex: 1, alignItems: 'center', gap: 10 },
+  howDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: 'rgba(255,255,255,0.14)' },
+  howLabel: { fontSize: 15, lineHeight: 20, color: 'rgba(235,235,245,0.85)', textAlign: 'center' },
   text: { color: colors.textSecondary, fontSize: 16, lineHeight: 23, marginTop: space.md },
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, gap: space.md, marginTop: space.md },
-  partyCard: { marginTop: space.lg, borderWidth: 1, borderColor: 'rgba(245,184,61,0.25)' },
-  eyebrow: { fontSize: 11, fontWeight: '700', letterSpacing: 1.3, color: colors.accent },
-  partyTitle: { fontFamily: fonts.serif, fontSize: 30, lineHeight: 34, color: colors.text, marginTop: -4 },
-  cardTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
+  card: { backgroundColor: 'rgba(28,28,31,0.85)', borderRadius: radius.lg, padding: space.lg, gap: space.md, marginTop: space.md },
   cardText: { fontSize: 14, lineHeight: 20, color: colors.textSecondary },
   input: {
     height: 50, borderRadius: radius.md, backgroundColor: colors.surfaceRaised, paddingHorizontal: 14,
@@ -277,13 +348,13 @@ const styles = StyleSheet.create({
   },
   codeInput: { flex: 1, letterSpacing: 3, fontWeight: '700' },
   row: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
-  section: { fontSize: 20, fontWeight: '700', color: colors.text, marginTop: space.xxl },
+  section: { fontSize: 22, fontWeight: '700', letterSpacing: -0.3, color: colors.text, marginTop: 40 },
   codeRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   bigCode: { fontSize: 28, fontWeight: '800', letterSpacing: 4, color: colors.text, marginTop: 2 },
   friend: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
   friendBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: colors.accent, fontWeight: '800', fontSize: 16 },
+  avatarText: { color: GOLD, fontWeight: '800', fontSize: 16 },
   friendName: { flex: 1, fontSize: 16, fontWeight: '600', color: colors.text },
   chevron: { fontSize: 24, color: colors.textTertiary },
   footer: { marginTop: space.xxl, alignItems: 'center' },
