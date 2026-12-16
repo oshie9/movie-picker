@@ -15,6 +15,8 @@ import { useLog } from '@/lib/store';
 import { errorText } from '@/lib/supabase';
 
 const HEADER_HEIGHT = 250;
+// The tab bar floats over the page, so leave room under the last card.
+const TAB_BAR_SPACE = 80;
 
 export function PartyScreen() {
   const insets = useSafeAreaInsets();
@@ -54,7 +56,8 @@ export function PartyScreen() {
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <Animated.ScrollView
         style={styles.screen}
-        contentContainerStyle={{ paddingBottom: 48 }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_SPACE }}
+        scrollIndicatorInsets={{ bottom: insets.bottom + TAB_BAR_SPACE }}
         keyboardShouldPersistTaps="handled"
         {...scrollProps}>
         <StretchyHeader scrollY={scrollY} height={HEADER_HEIGHT + insets.top} image={art}>

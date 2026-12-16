@@ -70,7 +70,7 @@ export function StretchyHeader({ scrollY, height, image, children }: Props) {
           />
         )}
         <LinearGradient
-          colors={['rgba(11,11,13,0.25)', 'rgba(11,11,13,0)', 'rgba(11,11,13,0.75)', colors.background]}
+          colors={['rgba(11,11,13,0.12)', 'rgba(11,11,13,0)', 'rgba(11,11,13,0.75)', colors.background]}
           locations={[0, 0.3, 0.75, 1]}
           style={StyleSheet.absoluteFill}
         />

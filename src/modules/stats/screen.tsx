@@ -7,6 +7,8 @@ import { colors, radius, space } from '@/constants/theme';
 import { useLog } from '@/lib/store';
 
 const HEADER_HEIGHT = 230;
+// The tab bar floats over the page, so leave room under the last card.
+const TAB_BAR_SPACE = 80;
 const GENRE_COLORS = [colors.accent, '#7FB3E8', '#9FD3A8', '#8E8E96'];
 
 export function StatsScreen() {
@@ -34,7 +36,8 @@ export function StatsScreen() {
     .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || Number(b.favorite) - Number(a.favorite))[0]?.backdrop ?? null;
 
   return (
-    <Animated.ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: 48 }} {...scrollProps}>
+    <Animated.ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_SPACE }}
+        scrollIndicatorInsets={{ bottom: insets.bottom + TAB_BAR_SPACE }} {...scrollProps}>
       <StretchyHeader scrollY={scrollY} height={HEADER_HEIGHT + insets.top} image={art}>
         <View style={{ paddingHorizontal: space.xl }}>
           <ScreenTitle>Stats</ScreenTitle>
