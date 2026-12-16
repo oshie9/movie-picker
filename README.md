@@ -9,7 +9,8 @@ An iPhone app (built with [Expo](https://expo.dev)) for logging the films you lo
 - **Home**: the top of your watchlist as a big hero, plus your recently logged films and watchlist.
 - **Stats**: films watched, average rating, total watch time, top genres, and how you rate.
 - **Friends**: pick a name to create your account, then add friends with a 6-letter friend code. Tap a friend to browse their watched films, watchlist and favourites.
-- **Party**: start a party and share its 4-letter code. The host chooses "Nobody has seen it" or switches off the people whose watch history shouldn't count. Everyone swipes the same 20 films on their own phone; the first film everyone likes wins. If there's no unanimous match, you get a shortlist ranked by likes and the host picks.
+- **Pass the phone**: on the Party tab, no account needed. Add players, pick how many films (10–50) and genres, then each person swipes the same films in their own order (right yes, left no, up love it). The results show the films everyone said yes to, loved ones first, with a "Decide for us" button.
+- **Party with a code**: start a party and share its 4-letter code. The host chooses "Nobody has seen it" or switches off the people whose watch history shouldn't count. Everyone swipes the same 20 films on their own phone; the first film everyone likes wins. If there's no unanimous match, you get a shortlist ranked by likes and the host picks.
 
 The deck comes from everyone's watchlists first, then films that people whose history doesn't count rated highly, then well-loved films from TMDB to fill it up.
 

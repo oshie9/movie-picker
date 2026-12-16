@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { StretchyHeader, useStretchyScroll } from '@/components/stretchy-header';
-import { SwipeDeck } from './swipe-deck';
+import { SwipeDeck, type DeckFilm } from './swipe-deck';
 import { colors, fonts, radius, space } from '@/constants/theme';
 import { useAccount } from '@/lib/account';
 import {
@@ -227,7 +227,16 @@ function Playing({ state, me }: { state: PartyState; me: string }) {
     );
   }
 
-  const onVote = (film: PartyFilm, liked: boolean) => {
+  const onChoose = (card: DeckFilm, choice: 'no' | 'yes' | 'love') => {
+    const film = remaining.find((f) => f.imdb_id === card.key);
+    if (film) onVote(film, choice !== 'no');
+  };
+  const cards: DeckFilm[] = remaining.map((f) => ({
+    key: f.imdb_id, imdbID: f.imdb_id, title: f.title, year: f.year, poster: f.poster, backdrop: f.backdrop,
+    genres: f.genres, runtimeMinutes: f.runtime_minutes, reason: f.reason,
+  }));
+
+  function onVote(film: PartyFilm, liked: boolean) {
     setMine((prev) => new Set(prev).add(film.imdb_id));
     // If the save fails (say the party just matched), the card comes back on the next refresh.
     vote(party.id, me, film.imdb_id, liked).catch(() =>
@@ -251,7 +260,7 @@ function Playing({ state, me }: { state: PartyState; me: string }) {
           }).join(' · ') : 'Just you'}
         </Text>
       </View>
-      <SwipeDeck films={remaining} onVote={onVote} />
+      <SwipeDeck films={cards} onChoose={onChoose} />
     </View>
   );
 }

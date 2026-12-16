@@ -4,7 +4,14 @@ Owns the **Party** tab and the pages it opens:
 
 - `screen.tsx`: Party tab. Name sign-up, friend code, add friends, start or join a party.
 - `friend-screen.tsx`: a friend's watched films, watchlist and favourites (`/friend/[id]`).
-- `room-screen.tsx` + `swipe-deck.tsx`: the party itself (`/room/[id]`): lobby, swiping, match, shortlist.
+- `local/`: **Pass the phone** (`/pass-the-phone`), works with no account. Setup (players, deck size
+  slider 10–50, genre chips, include rewatches; remembered under `party:local-settings`), a hand-off
+  screen between players, swiping (right yes, left no, up love it, undo), and results: films everyone
+  said yes to, loved ones first; otherwise the closest films, plus "Decide for us".
+  The deck (`local/deck.ts`): up to 40% your watchlist, up to 40% TMDB recommendations for your
+  top-rated films, the rest well-rated films in the chosen genres. Each player gets their own shuffle.
+- `swipe-deck.tsx`: the shared swipe card stack used by both party kinds.
+- `room-screen.tsx`: the online party (`/room/[id]`): lobby, swiping, match, shortlist.
 
 Route files in `src/app/` only re-export these screens.
 Uses the shared account (`@/lib/account`), party data (`@/lib/party`) and Supabase client (`@/lib/supabase`).
