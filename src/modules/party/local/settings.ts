@@ -7,9 +7,9 @@ export type LocalSettings = {
   /** TMDB genre names; empty = any. */
   genres: string[];
   includeRewatches: boolean;
-  /** Swipe up for "love it". */
+  /** Double-tap a poster for "love it". */
   loveSwipe: boolean;
-  /** Short plot on each card. */
+  /** Short plot on each card. No longer offered in setup (the plot is behind ⓘ); kept so old saves load. */
   showPlot: boolean;
   /** Each person sees the films in their own order. */
   shuffleEach: boolean;
@@ -26,7 +26,7 @@ export const DEFAULT_SETTINGS: LocalSettings = {
   genres: [],
   includeRewatches: false,
   loveSwipe: true,
-  showPlot: true,
+  showPlot: false,
   shuffleEach: true,
   maxMinutes: null,
   wildcard: true,

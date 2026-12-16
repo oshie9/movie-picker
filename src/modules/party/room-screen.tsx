@@ -31,12 +31,14 @@ export function PartyRoomScreen() {
 
   // The lobby and the match screen run artwork up under a see-through header.
   const immersive = !!state && (state.party.status === 'lobby' || !!state.party.winner_imdb_id);
+  // Mid-swipe, an edge swipe must not pop the room. Your votes are saved online either way.
+  const swiping = !!state && state.party.status !== 'lobby' && !state.party.winner_imdb_id;
   return (
     <View style={styles.screen}>
       <Stack.Screen
         options={immersive
           ? { title: '', headerTransparent: true, headerStyle: { backgroundColor: 'transparent' } }
-          : { title, headerTransparent: false, headerStyle: { backgroundColor: colors.background } }}
+          : { title, headerTransparent: false, headerStyle: { backgroundColor: colors.background }, gestureEnabled: !swiping, fullScreenGestureEnabled: false }}
       />
       {body}
     </View>
