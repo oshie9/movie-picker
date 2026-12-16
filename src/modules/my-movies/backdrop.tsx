@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
-import { colors } from '@/constants/theme';
+import { colors } from '@/design';
 
 /** How far down the screen the glow reaches before fading into the background. */
 export const BACKDROP_HEIGHT = 460;

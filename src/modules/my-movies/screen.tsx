@@ -3,7 +3,7 @@ import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors } from '@/constants/theme';
+import { colors, size, type } from '@/design';
 import { useLog } from '@/lib/store';
 import type { LogEntry } from '@/lib/types';
 
@@ -77,7 +77,7 @@ function Grid({ header, scrollY, topInset }: GridProps) {
       ListHeaderComponent={
         <View style={styles.pills}>
           {header ? <View style={styles.listHeader}>{header}</View> : null}
-          <FilterPills value={filter} onChange={setFilter} inset={SIDE} />
+          <FilterPills value={filter} onChange={setFilter} inset={size.gutter} />
         </View>
       }
       ListEmptyComponent={
@@ -100,9 +100,9 @@ function emptyText(f: Filter) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  listHeader: { paddingHorizontal: SIDE * 2 + 2, marginBottom: 14 },
+  listHeader: { paddingHorizontal: size.gutter, marginBottom: 14 },
   pills: { marginHorizontal: -SIDE, marginBottom: 16 },
   grid: { paddingHorizontal: SIDE, gap: GAP + 2 },
   column: { gap: GAP, justifyContent: 'flex-start' },
-  empty: { color: colors.textSecondary, fontSize: 15, textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
+  empty: { ...type.subheadline, textAlign: 'center', marginTop: 40, paddingHorizontal: size.gutter },
 });

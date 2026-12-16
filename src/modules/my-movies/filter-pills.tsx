@@ -1,7 +1,6 @@
-import * as Haptics from 'expo-haptics';
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 
-import { colors, radius } from '@/constants/theme';
+import { colors, haptics, PressableScale, radius, size, type } from '@/design';
 
 export const FILTERS = ['All', 'Watched', 'Watchlist', 'Favorites'] as const;
 export type Filter = (typeof FILTERS)[number];
@@ -19,10 +18,12 @@ export function FilterPills({ value, onChange, inset }: Props) {
       {FILTERS.map((f) => {
         const active = f === value;
         return (
-          <Pressable
+          <PressableScale
             key={f}
+            haptic={null}
             onPress={() => {
-              if (!active) Haptics.selectionAsync();
+              if (active) return;
+              haptics.select();
               onChange(f);
             }}
             style={[styles.pill, active && styles.pillActive]}
@@ -30,7 +31,7 @@ export function FilterPills({ value, onChange, inset }: Props) {
             accessibilityState={{ selected: active }}
           >
             <Text style={[styles.text, active && styles.textActive]}>{f}</Text>
-          </Pressable>
+          </PressableScale>
         );
       })}
     </ScrollView>
@@ -41,10 +42,10 @@ const styles = StyleSheet.create({
   scroller: { flexGrow: 0 },
   row: { gap: 8 },
   pill: {
-    height: 36, paddingHorizontal: 18, borderRadius: radius.pill, justifyContent: 'center',
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)',
+    height: size.buttonSmall, paddingHorizontal: 18, borderRadius: radius.pill, justifyContent: 'center',
+    backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassEdge,
   },
-  pillActive: { backgroundColor: colors.text, borderColor: colors.text },
-  text: { fontSize: 14, fontWeight: '600', color: '#D1D1D6' },
-  textActive: { color: colors.onAccent },
+  pillActive: { backgroundColor: colors.primaryFill, borderColor: colors.primaryFill },
+  text: { ...type.subheadline, fontWeight: '600', color: colors.metaOnArt },
+  textActive: { color: colors.onPrimary },
 });
