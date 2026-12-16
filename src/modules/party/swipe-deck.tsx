@@ -1,8 +1,11 @@
+import RNMaskedView from '@react-native-masked-view/masked-view';
+import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewProps } from 'react-native';
+import type { ComponentType, ReactElement } from 'react';
 
 import { colors, fonts, radius, space } from '@/constants/theme';
 import { formatRuntime, getFilm } from '@/lib/api';
@@ -34,6 +37,9 @@ type Props = {
   allowLove?: boolean;
 };
 
+// The package's class typings predate React 19's; it is a normal component at runtime.
+const MaskedView = RNMaskedView as unknown as ComponentType<ViewProps & { maskElement: ReactElement }>;
+
 const loglines = new Map<string, string | null>();
 
 export function SwipeDeck({ films, onChoose, allowLove }: Props) {
@@ -52,9 +58,9 @@ export function SwipeDeck({ films, onChoose, allowLove }: Props) {
         : choice === 'yes' ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light,
     );
     const toValue = choice === 'love'
-      ? { x: 0, y: -height }
-      : { x: (choice === 'yes' ? 1 : -1) * width * 1.4, y: 40 };
-    Animated.timing(pan, { toValue, duration: 220, useNativeDriver: true }).start(() => {
+      ? { x: 0, y: -height * 1.1 }
+      : { x: (choice === 'yes' ? 1 : -1) * width * 1.5, y: 60 };
+    Animated.timing(pan, { toValue, duration: 320, easing: Easing.bezier(0.25, 0.1, 0.25, 1), useNativeDriver: true }).start(() => {
       onChoose(film, choice);
       pan.setValue({ x: 0, y: 0 });
     });
@@ -68,10 +74,10 @@ export function SwipeDeck({ films, onChoose, allowLove }: Props) {
       if (allowLove && (g.dy < -upThreshold || g.vy < -0.9) && Math.abs(g.dy) > Math.abs(g.dx)) fling('love');
       else if (g.dx > threshold || g.vx > 0.8) fling('yes');
       else if (g.dx < -threshold || g.vx < -0.8) fling('no');
-      else Animated.spring(pan, { toValue: { x: 0, y: 0 }, useNativeDriver: true, friction: 6 }).start();
+      else Animated.spring(pan, { toValue: { x: 0, y: 0 }, useNativeDriver: true, damping: 18, stiffness: 220, mass: 0.9 }).start();
     },
     onPanResponderTerminate: () =>
-      Animated.spring(pan, { toValue: { x: 0, y: 0 }, useNativeDriver: true }).start(),
+      Animated.spring(pan, { toValue: { x: 0, y: 0 }, useNativeDriver: true, damping: 18, stiffness: 220 }).start(),
   });
 
   if (!top) return null;
@@ -80,14 +86,20 @@ export function SwipeDeck({ films, onChoose, allowLove }: Props) {
   const likeOpacity = pan.x.interpolate({ inputRange: [20, threshold], outputRange: [0, 1], extrapolate: 'clamp' });
   const nopeOpacity = pan.x.interpolate({ inputRange: [-threshold, -20], outputRange: [1, 0], extrapolate: 'clamp' });
   const loveOpacity = pan.y.interpolate({ inputRange: [-upThreshold, -20], outputRange: [1, 0], extrapolate: 'clamp' });
+  // The next card grows into place as the top one leaves.
+  const behindScale = pan.x.interpolate({ inputRange: [-width, 0, width], outputRange: [1, 0.94, 1], extrapolate: 'clamp' });
+  const behindOpacity = pan.x.interpolate({ inputRange: [-width, 0, width], outputRange: [1, 0.6, 1], extrapolate: 'clamp' });
+  const rightEdge = pan.x.interpolate({ inputRange: [0, threshold * 1.4], outputRange: [0, 1], extrapolate: 'clamp' });
+  const leftEdge = pan.x.interpolate({ inputRange: [-threshold * 1.4, 0], outputRange: [1, 0], extrapolate: 'clamp' });
+  const topEdge = pan.y.interpolate({ inputRange: [-upThreshold * 1.4, 0], outputRange: [1, 0], extrapolate: 'clamp' });
 
   return (
     <View style={styles.wrap}>
       <View style={styles.stack}>
         {next ? (
-          <View style={[styles.card, styles.behind]}>
+          <Animated.View style={[styles.card, { opacity: behindOpacity, transform: [{ scale: behindScale }, { translateY: 10 }] }]}>
             <Card key={next.key} film={next} />
-          </View>
+          </Animated.View>
         ) : null}
         <Animated.View
           key={top.key}
@@ -106,6 +118,9 @@ export function SwipeDeck({ films, onChoose, allowLove }: Props) {
             </Animated.View>
           ) : null}
         </Animated.View>
+        <EdgeBlur side="left" tint={RED} progress={leftEdge} />
+        <EdgeBlur side="right" tint={GREEN} progress={rightEdge} />
+        {allowLove ? <EdgeBlur side="top" tint={colors.accent} progress={topEdge} /> : null}
       </View>
       <View style={styles.buttons}>
         <Pressable onPress={() => fling('no')} style={[styles.round, styles.nope]} accessibilityRole="button"
@@ -124,6 +139,27 @@ export function SwipeDeck({ films, onChoose, allowLove }: Props) {
         </Pressable>
       </View>
     </View>
+  );
+}
+
+/**
+ * A soft blur that fades in at the edge the card is heading for, with a faint tint
+ * (green for yes, red for no, amber for love). The blur is masked by a gradient so it has no hard line.
+ */
+function EdgeBlur({ side, tint, progress }: { side: 'left' | 'right' | 'top'; tint: string; progress: Animated.AnimatedInterpolation<number> }) {
+  const horizontal = side !== 'top';
+  const start = side === 'left' ? { x: 0, y: 0.5 } : side === 'right' ? { x: 1, y: 0.5 } : { x: 0.5, y: 0 };
+  const end = side === 'left' ? { x: 1, y: 0.5 } : side === 'right' ? { x: 0, y: 0.5 } : { x: 0.5, y: 1 };
+  const place = side === 'left' ? styles.edgeLeft : side === 'right' ? styles.edgeRight : styles.edgeTop;
+  return (
+    <Animated.View pointerEvents="none" style={[styles.edge, place, { opacity: progress }]}>
+      <MaskedView
+        style={StyleSheet.absoluteFill}
+        maskElement={<LinearGradient colors={['#000', 'rgba(0,0,0,0.6)', 'transparent']} locations={[0, 0.45, 1]} start={start} end={end} style={StyleSheet.absoluteFill} />}>
+        <BlurView intensity={horizontal ? 28 : 24} tint="dark" style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={[`${tint}55`, `${tint}00`]} start={start} end={end} style={StyleSheet.absoluteFill} />
+      </MaskedView>
+    </Animated.View>
   );
 }
 
@@ -169,7 +205,10 @@ const styles = StyleSheet.create({
   wrap: { flex: 1 },
   stack: { flex: 1 },
   card: { ...StyleSheet.absoluteFill, borderRadius: radius.lg + 8, overflow: 'hidden', backgroundColor: colors.surface },
-  behind: { transform: [{ scale: 0.95 }, { translateY: 14 }], opacity: 0.7 },
+  edge: { position: 'absolute' },
+  edgeLeft: { top: -40, bottom: -40, left: -space.lg, width: 120 },
+  edgeRight: { top: -40, bottom: -40, right: -space.lg, width: 120 },
+  edgeTop: { top: -60, left: -space.lg, right: -space.lg, height: 160 },
   cardInner: { flex: 1, justifyContent: 'flex-end' },
   cardBody: { padding: space.xl, gap: 6 },
   reason: { fontSize: 11, fontWeight: '800', letterSpacing: 1.2, color: colors.accent },
