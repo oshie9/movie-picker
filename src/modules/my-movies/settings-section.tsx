@@ -4,7 +4,8 @@ import { colors, radius } from '@/constants/theme';
 
 import { setMyMoviesSetting, useMyMoviesSettings, type MyMoviesSettings } from './settings';
 
-type Row = { key: keyof MyMoviesSettings; label: string; hint?: string };
+type BoolKey = { [K in keyof MyMoviesSettings]: MyMoviesSettings[K] extends boolean ? K : never }[keyof MyMoviesSettings];
+type Row = { key: BoolKey; label: string; hint?: string };
 
 const DETAIL_ROWS: Row[] = [
   { key: 'showTitle', label: 'Title' },
