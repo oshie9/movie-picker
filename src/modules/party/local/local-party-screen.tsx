@@ -249,9 +249,8 @@ function Swiping({ name, player, players, order, choices, isMatch, onPick, onDon
               {players > 1 ? `Player ${player + 1} of ${players}  ·  ` : ''}{Math.min(done + 1, order.length)} of {order.length}
             </Text>
           </View>
-          <View style={[styles.undo, !history.length && styles.off]} pointerEvents={history.length ? 'auto' : 'none'}>
-            <IconButton icon="arrow.uturn.backward" accessibilityLabel="Undo last swipe" onPress={undo} haptic="select" />
-          </View>
+          <IconButton icon="arrow.uturn.backward" accessibilityLabel="Undo last swipe" onPress={undo} haptic="select"
+            disabled={!history.length} style={styles.undo} />
         </View>
         <Segments players={players} player={player} fraction={order.length ? done / order.length : 0} />
         <SwipeDeck films={remaining} onChoose={choose} allowLove={allowLove} />
@@ -407,7 +406,6 @@ const styles = StyleSheet.create({
   swipeName: { fontSize: 22, fontWeight: '700', letterSpacing: -0.3, color: colors.text },
   swipeCount: { fontSize: 13, color: colors.textSecondary, fontVariant: ['tabular-nums'] },
   undo: { position: 'absolute', right: 0, top: 2 },
-  off: { opacity: 0.35 },
   segments: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10, marginBottom: 8 },
   segment: { width: 34, height: 3, borderRadius: 1.5, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
   segmentNow: { width: 52 },
