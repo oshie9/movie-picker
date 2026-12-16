@@ -5,8 +5,10 @@ Owns the **Party** tab and the pages it opens:
 - `screen.tsx`: Party tab. Name sign-up, friend code, add friends, start or join a party.
 - `friend-screen.tsx`: a friend's watched films, watchlist and favourites (`/friend/[id]`).
 - `local/`: **Pass the phone** (`/pass-the-phone`), works with no account. `setup-flow.tsx` asks one
-  question per screen like iPhone setup: who's watching, how many films (10–50), genres, then options
-  (rewatches, swipe up to love, show plot, shuffle per person); remembered under `party:local-settings`. A hand-off
+  question per screen like iPhone setup: who's watching, how many films (10–50), genres, how much time
+  you have (time budget), then options (wildcard, rewatches, double-tap to love, show plot, shuffle per
+  person); remembered under `party:local-settings`. Results let you pick one film and Lock It In, which
+  plays a cinematic reveal with no way back to the list. A hand-off
   screen between players, swiping (right yes, left no, up love it, undo), and results: films everyone
   said yes to, loved ones first; otherwise the closest films, plus "Decide for us".
   The deck (`local/deck.ts`): up to 40% your watchlist, up to 40% TMDB recommendations for your

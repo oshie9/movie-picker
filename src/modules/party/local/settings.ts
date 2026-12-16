@@ -13,6 +13,10 @@ export type LocalSettings = {
   showPlot: boolean;
   /** Each person sees the films in their own order. */
   shuffleEach: boolean;
+  /** Longest film allowed, in minutes. Null = no limit. */
+  maxMinutes: number | null;
+  /** Slip one surprise film into the deck. */
+  wildcard: boolean;
 };
 
 const KEY = 'party:local-settings';
@@ -24,6 +28,8 @@ export const DEFAULT_SETTINGS: LocalSettings = {
   loveSwipe: true,
   showPlot: true,
   shuffleEach: true,
+  maxMinutes: null,
+  wildcard: true,
 };
 
 export function loadSettings(): LocalSettings {

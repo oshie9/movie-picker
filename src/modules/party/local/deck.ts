@@ -12,7 +12,10 @@ import type { DeckFilm } from '../swipe-deck';
  *    films. A film suggested by several films you loved ranks higher (up to 40%).
  * 3. Well-loved films in the chosen genres to fill the rest, so the deck works even with an empty log.
  * Films you've logged as watched are left out unless "Include rewatches" is on, in which case your
- * best-rated films can come up too. Each player later sees the deck in their own shuffled order.
+ * best-rated films can come up too. With a time budget, anything longer is left out.
+ * Optionally one Wildcard: a lesser-known, highly rated film from outside your usual picks (outside
+ * the chosen genres when you chose some), slipped in somewhere in the middle.
+ * Each player later sees the deck in their own shuffled order.
  */
 
 const TMDB_KEY = process.env.EXPO_PUBLIC_TMDB_KEY;
@@ -54,6 +57,9 @@ export type DeckOptions = {
   /** TMDB genre names. Empty means any genre. */
   genres: string[];
   includeRewatches: boolean;
+  /** Longest film allowed, in minutes. Null = no limit. */
+  maxMinutes: number | null;
+  wildcard: boolean;
 };
 
 type RawMovie = {
@@ -65,6 +71,7 @@ type RawMovie = {
   genre_ids?: number[];
   overview?: string;
   vote_count?: number;
+  vote_average?: number;
   adult?: boolean;
 };
 
@@ -121,30 +128,61 @@ async function tmdbIdForImdb(imdbID: string) {
   return data?.movie_results?.[0]?.id ?? null;
 }
 
+const runtimes = new Map<number, number | null>();
+
+/** Runtime in minutes from TMDB (cached for the session). */
+async function runtimeOf(tmdbId: number) {
+  if (runtimes.has(tmdbId)) return runtimes.get(tmdbId) ?? null;
+  const data = await tmdb<{ runtime?: number | null }>(`/movie/${tmdbId}`);
+  const minutes = data?.runtime || null;
+  runtimes.set(tmdbId, minutes);
+  return minutes;
+}
+
+/** Fills in runtimes for TMDB films and drops those over the limit (unknown runtimes are kept). */
+async function withinBudget(films: DeckFilm[], maxMinutes: number | null, want: number) {
+  if (!maxMinutes) return films;
+  const out: DeckFilm[] = [];
+  for (let i = 0; i < films.length && out.length < want; i += 10) {
+    const batch = films.slice(i, i + 10);
+    const minutes = await Promise.all(batch.map((f) => (f.tmdbId && f.runtimeMinutes == null ? runtimeOf(f.tmdbId) : f.runtimeMinutes ?? null)));
+    batch.forEach((f, j) => {
+      const m = minutes[j];
+      if (m == null || m <= maxMinutes) out.push({ ...f, runtimeMinutes: m });
+    });
+  }
+  return out;
+}
+
 export async function buildLocalDeck(entries: LogEntry[], options: DeckOptions): Promise<DeckFilm[]> {
-  const { size, includeRewatches } = options;
+  const { size, includeRewatches, maxMinutes } = options;
   const wanted = new Set(options.genres);
   const genreOk = (genres: string[]) => !wanted.size || genres.some((g) => wanted.has(normalGenre(g)));
+  const timeOk = (minutes: number | null | undefined) => !maxMinutes || minutes == null || minutes <= maxMinutes;
+  const ownQuota = Math.ceil(size * 0.4);
+  const pickQuota = Math.ceil(size * 0.4);
 
   const watched = entries.filter((e) => e.status === 'watched');
   const seenKeys = new Set(watched.map((e) => filmKey(e.title, e.year)));
   const used = new Set<string>(); // filmKey of everything already in the deck
-  const take = (film: DeckFilm, into: DeckFilm[]) => {
+  const fresh = (film: DeckFilm) => {
     const k = filmKey(film.title, film.year);
-    if (used.has(k)) return false;
-    if (!includeRewatches && seenKeys.has(k)) return false;
-    used.add(k);
+    return !used.has(k) && (includeRewatches || !seenKeys.has(k));
+  };
+  const take = (film: DeckFilm, into: DeckFilm[]) => {
+    if (!fresh(film)) return false;
+    used.add(filmKey(film.title, film.year));
     into.push(film);
     return true;
   };
 
   // 1. Watchlist (and, with rewatches on, your best-rated films).
   const own: DeckFilm[] = [];
-  for (const e of shuffle(entries.filter((x) => x.status === 'watchlist' && genreOk(x.genres)))) {
+  for (const e of shuffle(entries.filter((x) => x.status === 'watchlist' && genreOk(x.genres) && timeOk(x.runtimeMinutes)))) {
     take(fromLog(e, 'On your watchlist'), own);
   }
   if (includeRewatches) {
-    const loved = watched.filter((e) => ((e.rating ?? 0) >= 4 || e.favorite) && genreOk(e.genres));
+    const loved = watched.filter((e) => ((e.rating ?? 0) >= 4 || e.favorite) && genreOk(e.genres) && timeOk(e.runtimeMinutes));
     for (const e of shuffle(loved)) {
       take(fromLog(e, e.rating ? `Rewatch · you gave it ${starString(e.rating)}` : 'Rewatch · a favourite'), own);
     }
@@ -175,18 +213,23 @@ export async function buildLocalDeck(entries: LogEntry[], options: DeckOptions):
       });
     }),
   );
-  const picks: DeckFilm[] = [];
   const ranked = [...scored.values()]
     .map((r) => ({ ...r, key: r.score + Math.random() * 0.6 }))
     .sort((a, b) => b.key - a.key);
-  for (const r of ranked) {
-    const film = { ...fromTmdb(r.movie), reason: `Because you liked ${r.because.title}` };
-    if (genreOk(film.genres)) take(film, picks);
-  }
+  const pickCandidates = ranked
+    .map((r) => ({ ...fromTmdb(r.movie), reason: `Because you liked ${r.because.title}` }))
+    .filter((f) => genreOk(f.genres) && fresh(f));
+  const picks: DeckFilm[] = [];
+  for (const film of await withinBudget(pickCandidates, maxMinutes, pickQuota + 6)) take(film, picks);
 
-  // 3. Well-loved films in the chosen genres.
+  // 3. Well-loved films in the chosen genres (TMDB filters by runtime itself).
   const genreIds = GENRES.filter((g) => wanted.has(g.name)).map((g) => g.id).join('|');
-  const base: Record<string, string> = { include_adult: 'false', 'vote_count.gte': '400', ...(genreIds ? { with_genres: genreIds } : {}) };
+  const base: Record<string, string> = {
+    include_adult: 'false',
+    'vote_count.gte': '400',
+    ...(genreIds ? { with_genres: genreIds } : {}),
+    ...(maxMinutes ? { 'with_runtime.lte': String(maxMinutes), 'with_runtime.gte': '60' } : {}),
+  };
   const pages = shuffle([1, 2, 3, 4, 5, 6]).slice(0, 3);
   const lists = await Promise.all([
     ...pages.map((page) => tmdb<{ results?: RawMovie[] }>('/discover/movie', { ...base, sort_by: 'vote_average.desc', page: String(page) })
@@ -198,16 +241,53 @@ export async function buildLocalDeck(entries: LogEntry[], options: DeckOptions):
   for (const film of shuffle(lists.flat())) take(film, fill);
 
   // Mix: up to 40% your own list, up to 40% taste picks, the rest from the fill; top up from whatever is left.
-  const deck: DeckFilm[] = [
-    ...own.slice(0, Math.ceil(size * 0.4)),
-    ...picks.slice(0, Math.ceil(size * 0.4)),
-  ];
-  const leftovers = [...fill, ...own.slice(Math.ceil(size * 0.4)), ...picks.slice(Math.ceil(size * 0.4))];
-  for (const film of leftovers) {
-    if (deck.length >= size) break;
+  const slots = options.wildcard ? size - 1 : size;
+  const deck: DeckFilm[] = [...own.slice(0, ownQuota), ...picks.slice(0, pickQuota)].slice(0, slots);
+  for (const film of [...fill, ...own.slice(ownQuota), ...picks.slice(pickQuota)]) {
+    if (deck.length >= slots) break;
     deck.push(film);
   }
+
+  if (options.wildcard) {
+    const card = await findWildcard(ranked.map((r) => r.movie), wanted, maxMinutes, (f) => fresh(f));
+    if (card) {
+      // Somewhere in the middle, never first or last.
+      const at = Math.min(deck.length, Math.max(1, Math.floor(deck.length * (0.3 + Math.random() * 0.5))));
+      deck.splice(at, 0, card);
+    }
+  }
   return deck.slice(0, size);
+}
+
+const isGem = (m: RawMovie) => (m.vote_average ?? 0) >= 7.2 && (m.vote_count ?? 0) >= 150 && (m.vote_count ?? 0) <= 4000;
+
+/**
+ * The Wildcard: a highly rated but lesser-known film that fits your taste, from outside the genres you
+ * picked (when you picked some), so it's something you'd love but wouldn't have chosen.
+ */
+async function findWildcard(
+  related: RawMovie[],
+  wanted: Set<string>,
+  maxMinutes: number | null,
+  fresh: (f: DeckFilm) => boolean,
+): Promise<DeckFilm | null> {
+  const outside = (f: DeckFilm) => !wanted.size || !f.genres.some((g) => wanted.has(g));
+  let pool = related.filter(isGem).map(fromTmdb).filter((f) => fresh(f) && outside(f));
+  if (!pool.length) {
+    const without = GENRES.filter((g) => wanted.has(g.name)).map((g) => g.id).join(',');
+    const d = await tmdb<{ results?: RawMovie[] }>('/discover/movie', {
+      include_adult: 'false',
+      sort_by: 'vote_average.desc',
+      'vote_count.gte': '200',
+      'vote_count.lte': '3000',
+      page: String(1 + Math.floor(Math.random() * 5)),
+      ...(without ? { without_genres: without } : {}),
+      ...(maxMinutes ? { 'with_runtime.lte': String(maxMinutes), 'with_runtime.gte': '60' } : {}),
+    });
+    pool = (d?.results ?? []).map(fromTmdb).filter((f) => fresh(f));
+  }
+  const [card] = await withinBudget(shuffle(pool).slice(0, 10), maxMinutes, 1);
+  return card ? { ...card, wildcard: true, reason: 'Wildcard' } : null;
 }
 
 /** IMDb id for a TMDB film, so the film page (which reads IMDb data) can open it. */
