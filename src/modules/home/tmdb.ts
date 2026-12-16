@@ -150,3 +150,25 @@ export async function trendingFilms(): Promise<TmdbFilm[]> {
   writeCache(key, films);
   return films;
 }
+
+export type TitleLogo = { uri: string; aspectRatio: number };
+
+/**
+ * The film's official title artwork (the logo Apple TV shows instead of plain text), if TMDB has one.
+ * Prefers English, then language-free logos, then the best voted. Saved for 7 days.
+ */
+export async function titleLogo(tmdbId: number): Promise<TitleLogo | null> {
+  const key = `home:logo:v1:${tmdbId}`;
+  const cached = readCache<TitleLogo | null>(key, 7 * DAY);
+  if (cached !== undefined) return cached;
+  type RawLogo = { file_path: string; aspect_ratio: number; iso_639_1: string | null; vote_average: number };
+  const data = await get<{ logos?: RawLogo[] }>(`/movie/${tmdbId}/images`, { include_image_language: 'en,null' });
+  if (!data) return null;
+  const rank = (l: RawLogo) => (l.iso_639_1 === 'en' ? 2 : l.iso_639_1 == null ? 1 : 0);
+  const best = (data.logos ?? [])
+    .filter((l) => l.aspect_ratio > 0 && !l.file_path.endsWith('.svg'))
+    .sort((a, b) => rank(b) - rank(a) || b.vote_average - a.vote_average)[0];
+  const logo = best ? { uri: `${TMDB_IMG}/w500${best.file_path}`, aspectRatio: best.aspect_ratio } : null;
+  writeCache(key, logo);
+  return logo;
+}
