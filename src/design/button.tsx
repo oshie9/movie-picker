@@ -64,8 +64,10 @@ export function Button({ title, onPress, variant = 'primary', icon, busy, disabl
 }
 
 /** Round icon button: frosted glass by default (Party's ✕), or a solid fill. */
-export function IconButton({ icon, onPress, accessibilityLabel, glass = true, size: s = size.iconButton, haptic = 'press', tint = colors.text, selected, style }: {
+export function IconButton({ icon, onPress, accessibilityLabel, glass = true, size: s = size.iconButton, haptic = 'press', tint = colors.text, selected, disabled, style }: {
   icon: SFSymbol;
+  /** Dims to 45% and ignores taps. */
+  disabled?: boolean;
   tint?: string;
   selected?: boolean;
   onPress?: () => void;
@@ -76,8 +78,8 @@ export function IconButton({ icon, onPress, accessibilityLabel, glass = true, si
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <PressableScale onPress={onPress} haptic={haptic} hitSlop={10} accessibilityRole="button" accessibilityLabel={accessibilityLabel}
-      accessibilityState={selected === undefined ? undefined : { selected }}
+    <PressableScale onPress={onPress} haptic={haptic} hitSlop={10} disabled={disabled} accessibilityRole="button" accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ selected, disabled: !!disabled }}
       style={[styles.icon, { width: s, height: s, borderRadius: s / 2 }, !glass && { backgroundColor: colors.fill }, style]}>
       {glass ? <GlassSurface style={[StyleSheet.absoluteFill, { borderRadius: s / 2 }]} /> : null}
       <SymbolView name={icon} size={Math.round(s * 0.4)} weight="bold" tintColor={tint} />
