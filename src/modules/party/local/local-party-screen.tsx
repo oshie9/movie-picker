@@ -1,7 +1,7 @@
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, Stack } from 'expo-router';
+import { router, Stack, usePreventRemove, useNavigation } from 'expo-router';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -39,6 +39,17 @@ export function LocalPartyScreen() {
   const [settings, setSettings] = useState<LocalSettings>(loadSettings);
   const [phase, setPhase] = useState<Phase>({ kind: 'setup' });
   const [game, setGame] = useState<Game | null>(null);
+  const navigation = useNavigation();
+
+  // Second lock, in case iOS starts a back swipe anyway: React Navigation cancels the pop natively
+  // and asks first. The ✕ goes through the same path.
+  const inParty = phase.kind !== 'setup' && phase.kind !== 'reveal';
+  usePreventRemove(inParty, ({ data }) => {
+    Alert.alert('End This Party?', 'Everyone’s choices will be lost.', [
+      { text: 'Keep Going', style: 'cancel' },
+      { text: 'End Party', style: 'destructive', onPress: () => { clearSession(); navigation.dispatch(data.action); } },
+    ]);
+  });
 
   // A party left unfinished? Offer to carry on.
   useEffect(() => {
@@ -87,13 +98,8 @@ export function LocalPartyScreen() {
     }
   };
 
-  const close = () => {
-    if (phase.kind === 'setup') return router.back();
-    Alert.alert('End This Party?', 'Everyone’s choices will be lost.', [
-      { text: 'Keep Going', style: 'cancel' },
-      { text: 'End Party', style: 'destructive', onPress: () => { clearSession(); router.back(); } },
-    ]);
-  };
+  // While a party is on, usePreventRemove above turns this into "End This Party?".
+  const close = () => router.back();
 
   let body;
   if (phase.kind === 'setup') body = <SetupFlow settings={settings} update={update} onStart={start} />;
@@ -145,7 +151,7 @@ export function LocalPartyScreen() {
   return (
     <View style={styles.screen}>
       {/* Locked while a party is on: the edge swipe used to pop this screen mid-swipe. */}
-      <Stack.Screen options={{ headerShown: false, gestureEnabled: phase.kind === 'setup', fullScreenGestureEnabled: false }} />
+      <Stack.Screen options={{ headerShown: false, gestureEnabled: false, fullScreenGestureEnabled: false, animationMatchesGesture: false }} />
       {body}
       {phase.kind === 'setup' || phase.kind === 'reveal' ? null : <CloseButton onPress={close} />}
     </View>
