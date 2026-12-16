@@ -1,9 +1,10 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts, radius } from '@/constants/theme';
+import { PressableScale, type } from '@/design';
 
 import { imdbIdFor } from './tmdb';
 
@@ -36,8 +37,7 @@ export function Poster({ title, poster, width, caption, captionColor, imdbID, tm
   };
 
   return (
-    <Pressable onPress={open} style={({ pressed }) => [{ width }, pressed && { opacity: 0.8 }]}
-      accessibilityRole="button" accessibilityLabel={title}>
+    <PressableScale onPress={open} style={{ width }} accessibilityRole="button" accessibilityLabel={title}>
       <View style={styles.poster}>
         {poster ? (
           <Image source={poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
@@ -51,7 +51,7 @@ export function Poster({ title, poster, width, caption, captionColor, imdbID, tm
       {caption ? (
         <Text style={[styles.caption, captionColor ? { color: captionColor } : null]} numberOfLines={1}>{caption}</Text>
       ) : null}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -66,5 +66,5 @@ const styles = StyleSheet.create({
   },
   fallback: { fontFamily: fonts.serif, fontSize: 18, color: colors.text },
   busy: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
-  caption: { marginTop: 6, fontSize: 12, fontWeight: '600', color: colors.textSecondary },
+  caption: { ...type.caption, marginTop: 6 },
 });

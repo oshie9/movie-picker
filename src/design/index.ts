@@ -1,0 +1,14 @@
+/**
+ * The shared design system: one look and feel for every page. Import from '@/design'.
+ * Owned by the Home thread; message it before changing anything here.
+ */
+export { colors, radius, shadow, size, space } from './tokens';
+export { type, type TypeStyle } from './type';
+export { easeOut, PRESS_SCALE, spring, timing } from './motion';
+export { haptics, type HapticKind } from './haptics';
+export { PressableScale } from './pressable-scale';
+export { GlassSurface } from './glass';
+export { Button, IconButton, type ButtonVariant } from './button';
+export { ListGroup, ListRow } from './list';
+export { SectionHeader } from './section-header';
+export { AmbientGlow } from './ambient-glow';

@@ -2,11 +2,11 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedRef, useScrollOffset } from 'react-native-reanimated';
 
 import { StarRating } from '@/components/star-rating';
-import { colors, radius, space } from '@/constants/theme';
+import { Button, colors, IconButton, radius, space, type } from '@/design';
 import { formatRuntime, getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
 import type { FilmDetails } from '@/lib/types';
@@ -66,7 +66,7 @@ function FilmBody({ film }: { film: FilmDetails }) {
           <Text style={styles.meta}>{meta}</Text>
           <View style={styles.ratings}>
             {film.imdbRating ? <Text style={styles.ratingText}><Text style={{ color: colors.accent }}>★</Text> {film.imdbRating} IMDb</Text> : null}
-            {film.rottenTomatoes ? <Text style={[styles.ratingText, { color: '#D1D1D6' }]}>{film.rottenTomatoes} Rotten Tomatoes</Text> : null}
+            {film.rottenTomatoes ? <Text style={[styles.ratingText, { color: colors.metaOnArt }]}>{film.rottenTomatoes} Rotten Tomatoes</Text> : null}
           </View>
         </View>
       </View>
@@ -80,18 +80,13 @@ function FilmBody({ film }: { film: FilmDetails }) {
         ) : null}
 
         <View style={styles.actions}>
-          <Pressable onPress={toggleWatched} style={[styles.action, watched ? styles.actionOn : styles.actionOff]}
-            accessibilityRole="button" accessibilityState={{ selected: watched }}>
-            <Text style={[styles.actionText, watched && { color: colors.onAccent }]}>{watched ? '✓ Watched' : 'Mark watched'}</Text>
-          </Pressable>
-          <Pressable onPress={toggleWatchlist} style={[styles.action, styles.actionOff]}
-            accessibilityRole="button" accessibilityState={{ selected: onList }}>
-            <Text style={styles.actionText}>{onList ? '✓ Watchlist' : '+ Watchlist'}</Text>
-          </Pressable>
-          <Pressable onPress={() => update(film, { favorite: !entry?.favorite })} style={styles.fav}
-            accessibilityRole="button" accessibilityLabel="Favorite" accessibilityState={{ selected: !!entry?.favorite }}>
-            <Text style={{ fontSize: 20, color: entry?.favorite ? colors.accent : colors.text }}>{entry?.favorite ? '♥' : '♡'}</Text>
-          </Pressable>
+          <Button title="Watched" icon={watched ? 'checkmark' : 'eye'} variant={watched ? 'primary' : 'secondary'} flex
+            onPress={toggleWatched} haptic={watched ? 'press' : 'success'} />
+          <Button title="Watchlist" icon={onList ? 'checkmark' : 'plus'} variant="secondary" flex
+            onPress={toggleWatchlist} haptic={onList ? 'press' : 'success'} />
+          <IconButton icon={entry?.favorite ? 'heart.fill' : 'heart'} glass={false} size={50}
+            tint={entry?.favorite ? colors.love : colors.text} selected={!!entry?.favorite}
+            accessibilityLabel="Favorite" onPress={() => update(film, { favorite: !entry?.favorite })} />
         </View>
 
         <View style={styles.card}>
@@ -131,29 +126,24 @@ function Fact({ value, label }: { value: string | null; label: string }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background, padding: space.xl },
-  muted: { color: colors.textSecondary, fontSize: 15, textAlign: 'center' },
+  muted: { ...type.subheadline, textAlign: 'center' },
   hero: { height: HERO_HEIGHT, justifyContent: 'flex-end' },
   heroBody: { paddingHorizontal: space.xl },
   titleArt: { alignItems: 'flex-start' },
-  meta: { fontSize: 14, color: '#D1D1D6', marginTop: 10 },
+  meta: { ...type.subheadline, fontWeight: '500', color: colors.metaOnArt, marginTop: 10 },
   ratings: { flexDirection: 'row', gap: space.lg, marginTop: space.sm },
-  ratingText: { fontSize: 13, fontWeight: '600', color: colors.text },
+  ratingText: { ...type.footnote, fontWeight: '600', color: colors.text },
   body: { paddingHorizontal: space.xl },
-  label: { marginTop: 18, fontSize: 11, fontWeight: '700', letterSpacing: 1.3, color: colors.textSecondary },
-  logline: { marginTop: 6, fontSize: 16, lineHeight: 23, color: '#E4E4E8' },
+  label: { ...type.eyebrow, marginTop: 18 },
+  logline: { ...type.callout, lineHeight: 23, color: colors.textOnArt, marginTop: 6 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 18 },
-  action: { flex: 1, height: 48, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  actionOn: { backgroundColor: colors.text },
-  actionOff: { backgroundColor: colors.surfaceRaised },
-  actionText: { fontSize: 15, fontWeight: '700', color: colors.text },
-  fav: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   card: { marginTop: space.lg, backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, gap: 10 },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  cardTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
-  cardValue: { fontSize: 15, fontWeight: '700', color: colors.accent },
-  hint: { fontSize: 12, color: colors.textSecondary },
+  cardTitle: type.headline,
+  cardValue: { ...type.headline, color: colors.accent },
+  hint: { ...type.footnote, fontSize: 12 },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: space.lg },
   fact: { width: '48%', flexGrow: 1, backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: space.md, paddingHorizontal: 14 },
-  factValue: { fontSize: 15, fontWeight: '600', color: colors.text },
-  factLabel: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  factValue: { ...type.subheadline, fontWeight: '600', color: colors.text },
+  factLabel: { ...type.caption, fontWeight: '400', marginTop: 2 },
 });

@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '@/constants/theme';
+import { type } from '@/design';
 
 import { titleLogo, tmdbIdFor, type TitleLogo } from './tmdb';
 
@@ -63,5 +63,5 @@ export function TitleArt({ title, imdbID, tmdbId, maxWidth = 280, maxHeight = 11
 
 const styles = StyleSheet.create({
   // No fontFamily: iOS uses SF Pro, the font Apple TV uses.
-  text: { fontSize: 40, lineHeight: 44, fontWeight: '800', letterSpacing: -0.8, color: colors.text },
+  text: type.display,
 });
