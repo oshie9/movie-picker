@@ -21,4 +21,8 @@ Rules of thumb: one `primary` or `accent` button per screen; film titles use `Ti
 `@/modules/home` (official logo, SF Pro fallback); dark ground is `colors.background`, cinematic
 pages may use `colors.backgroundDeep`.
 
+Gotcha: never put `PressableScale` (or anything with an array or animated style) inside
+`<Link asChild>`. expo-router's Slot swaps the child's style for the Link's flattened one in release
+builds (dev builds throw), so the element loses its size. Navigate with `router.push` in `onPress`.
+
 Changes here are additive. When you change something, tell the My Movies, Party and Search threads.

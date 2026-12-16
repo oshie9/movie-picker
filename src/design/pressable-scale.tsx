@@ -19,6 +19,7 @@ type Props = Omit<PressableProps, 'style' | 'children'> & {
 /**
  * The app's one way to make something tappable: it squeezes on a spring while held (like Party's
  * cards and Apple TV tiles) and gives a haptic on press.
+ * Don't wrap it in `<Link asChild>` (it loses its style in release builds); use `router.push` in onPress.
  */
 export function PressableScale({ style, children, haptic = 'tap', scale = PRESS_SCALE, onPressIn, onPressOut, onPress, disabled, ...rest }: Props) {
   const s = useSharedValue(1);
