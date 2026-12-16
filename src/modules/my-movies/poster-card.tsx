@@ -1,12 +1,10 @@
-import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link } from 'expo-router';
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, fonts, radius } from '@/constants/theme';
+import { colors, PressableScale, radius, type } from '@/design';
 import { starString } from '@/lib/store';
 import type { LogEntry } from '@/lib/types';
 
@@ -28,51 +26,42 @@ export const PosterCard = memo(function PosterCard({ entry, averageRating, setti
   const avg = settings.showAverageRating && averageRating ? averageRating : null;
   const yours = settings.showYourRating ? starString(entry.rating) : '';
   const shadow = settings.showFade ? null : styles.shadow;
-  // Same press feel as Party: a quick spring down to 96% and a soft tick.
-  const press = useSharedValue(0);
-  const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 - press.get() * 0.04 }] }));
 
   return (
-    <Animated.View style={[styles.cell, { width, height: Math.round(width * 1.5) }, pressStyle]}>
-      <Link href={{ pathname: '/film/[id]', params: { id: entry.imdbID } }} asChild>
-        <Pressable
-          style={styles.card}
-          accessibilityLabel={label(entry, averageRating)}
-          onPressIn={() => {
-            press.set(withSpring(1, { damping: 20, stiffness: 400 }));
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
-          }}
-          onPressOut={() => press.set(withSpring(0, { damping: 18, stiffness: 300 }))}
-        >
-          {entry.poster ? (
-            <Image source={entry.poster} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" transition={200} recyclingKey={entry.imdbID} />
-          ) : (
-            <Text style={styles.fallback} numberOfLines={4}>{entry.title}</Text>
-          )}
+    <Link href={{ pathname: '/film/[id]', params: { id: entry.imdbID } }} asChild>
+      <PressableScale
+        style={[styles.card, { width, height: Math.round(width * 1.5) }]}
+        accessibilityRole="button"
+        accessibilityLabel={label(entry, averageRating)}
+      >
+        {entry.poster ? (
+          <Image source={entry.poster} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" transition={200} recyclingKey={entry.imdbID} />
+        ) : (
+          <Text style={styles.fallback} numberOfLines={4}>{entry.title}</Text>
+        )}
 
-          {info && entry.poster ? (
-            <>
-              {settings.showFade ? (
-                <LinearGradient colors={FADE} locations={FADE_STOPS} style={styles.fade} pointerEvents="none" />
+        {info && entry.poster ? (
+          <>
+            {settings.showFade ? (
+              <LinearGradient colors={FADE} locations={FADE_STOPS} style={styles.fade} pointerEvents="none" />
+            ) : null}
+            <View style={styles.text} pointerEvents="none">
+              {settings.showTitle ? (
+                <Text style={[styles.title, shadow]} numberOfLines={2}>{entry.title}</Text>
               ) : null}
-              <View style={styles.text} pointerEvents="none">
-                {settings.showTitle ? (
-                  <Text style={[styles.title, shadow]} numberOfLines={2}>{entry.title}</Text>
-                ) : null}
-                {year || avg ? (
-                  <Text style={[styles.meta, shadow]} numberOfLines={1}>
-                    {year}
-                    {year && avg ? '  ' : ''}
-                    {avg ? `★ ${avg}` : ''}
-                  </Text>
-                ) : null}
-                {yours ? <Text style={[styles.yours, shadow]} numberOfLines={1}>{yours}</Text> : null}
-              </View>
-            </>
-          ) : null}
-        </Pressable>
-      </Link>
-    </Animated.View>
+              {year || avg ? (
+                <Text style={[styles.meta, shadow]} numberOfLines={1}>
+                  {year}
+                  {year && avg ? '  ' : ''}
+                  {avg ? `★ ${avg}` : ''}
+                </Text>
+              ) : null}
+              {yours ? <Text style={[styles.yours, shadow]} numberOfLines={1}>{yours}</Text> : null}
+            </View>
+          </>
+        ) : null}
+      </PressableScale>
+    </Link>
   );
 });
 
@@ -85,19 +74,18 @@ function label(e: LogEntry, avg: string | null | undefined) {
 }
 
 const styles = StyleSheet.create({
-  cell: { flexShrink: 0, flexGrow: 0 },
   card: {
-    flex: 1,
-    borderRadius: radius.md,
+    flexShrink: 0,
+    borderRadius: radius.poster,
     backgroundColor: colors.surface,
     overflow: 'hidden',
     justifyContent: 'flex-end',
   },
-  fallback: { fontFamily: fonts.serif, fontSize: 17, color: colors.text, padding: 10 },
+  fallback: { ...type.headline, padding: 10 },
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '55%' },
   text: { paddingHorizontal: 9, paddingBottom: 9, gap: 2 },
-  title: { color: '#FFFFFF', fontSize: 13, fontWeight: '600', letterSpacing: -0.1 },
-  meta: { color: 'rgba(255,255,255,0.78)', fontSize: 11.5, fontWeight: '500', fontVariant: ['tabular-nums'] },
-  yours: { color: colors.accent, fontSize: 11, letterSpacing: 1 },
+  title: { ...type.footnote, fontWeight: '600', color: colors.text },
+  meta: { ...type.caption, fontWeight: '500', color: colors.metaOnArt, fontVariant: ['tabular-nums'] },
+  yours: { ...type.caption, color: colors.accent, letterSpacing: 1 },
   shadow: { textShadowColor: 'rgba(0,0,0,0.85)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
 });

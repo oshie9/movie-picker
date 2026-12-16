@@ -1,8 +1,7 @@
-import * as Haptics from 'expo-haptics';
 import { Host, Image, Menu, Picker, Text } from '@expo/ui/swift-ui';
 import { buttonStyle, labelStyle, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
 
-import { colors } from '@/constants/theme';
+import { colors, haptics } from '@/design';
 
 import { setMyMoviesSetting, useMyMoviesSettings } from './settings';
 import { dirLabels, SORT_OPTIONS, type SortDir, type SortKey } from './sort';
@@ -18,7 +17,7 @@ export function SortMenu() {
   const active = sortKey !== 'recent' || sortDir !== 'desc';
 
   const chooseKey = (key: SortKey) => {
-    Haptics.selectionAsync();
+    haptics.select();
     if (key === sortKey) {
       setMyMoviesSetting('sortDir', sortDir === 'asc' ? 'desc' : 'asc');
       return;
@@ -53,7 +52,7 @@ export function SortMenu() {
           label="Order"
           selection={sortDir}
           onSelectionChange={(d) => {
-            Haptics.selectionAsync();
+            haptics.select();
             setMyMoviesSetting('sortDir', d as SortDir);
           }}
           modifiers={[pickerStyle('inline')]}

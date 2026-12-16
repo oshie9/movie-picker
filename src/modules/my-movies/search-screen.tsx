@@ -2,7 +2,7 @@ import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 
-import { colors } from '@/constants/theme';
+import { type } from '@/design';
 
 import { SearchResults } from './search-results';
 
@@ -40,6 +40,6 @@ export function SearchScreen() {
 
 const styles = StyleSheet.create({
   hint: { padding: 32, paddingTop: 48, alignItems: 'center', gap: 8 },
-  hintTitle: { color: colors.text, fontSize: 20, fontWeight: '700' },
-  hintText: { color: colors.textSecondary, fontSize: 15, textAlign: 'center', lineHeight: 21 },
+  hintTitle: type.title3,
+  hintText: { ...type.subheadline, textAlign: 'center' },
 });
