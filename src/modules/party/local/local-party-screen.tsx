@@ -1,12 +1,10 @@
-import Slider from '@react-native-community/slider';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, Stack } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import {
-  ActivityIndicator, Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
-} from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -14,10 +12,9 @@ import { colors, fonts, radius, space } from '@/constants/theme';
 import { useLog } from '@/lib/store';
 
 import { SwipeDeck, type Choice, type DeckFilm } from '../swipe-deck';
-import { buildLocalDeck, drawOne, GENRES, imdbIdFor, shuffledFor } from './deck';
+import { buildLocalDeck, drawOne, imdbIdFor, shuffledFor } from './deck';
 import { loadSettings, playerName, saveSettings, type LocalSettings } from './settings';
-
-const MAX_PLAYERS = 8;
+import { SetupFlow } from './setup-flow';
 
 type Game = {
   deck: DeckFilm[];
@@ -53,35 +50,38 @@ export function LocalPartyScreen() {
     try {
       const deck = await buildLocalDeck(entries, settings);
       if (deck.length < 2) {
-        Alert.alert('Not enough films', 'Try fewer genres, turn on rewatches, or check your connection.');
+        Alert.alert('Not Enough Films', 'Try choosing more genres or including rewatches.');
         setPhase({ kind: 'setup' });
         return;
       }
       const players = settings.players.map((_, i) => playerName(settings.players, i));
-      setGame({ deck, players, orders: players.map(() => shuffledFor(deck)), choices: players.map(() => ({})) });
+      const shared = shuffledFor(deck);
+      const orders = players.map(() => (settings.shuffleEach ? shuffledFor(deck) : shared));
+      setGame({ deck, players, orders, choices: players.map(() => ({})) });
       setPhase({ kind: 'handoff', player: 0 });
     } catch {
-      Alert.alert('Could not build the deck', 'Check your connection and try again.');
+      Alert.alert('Couldn’t Load Films', 'Check your internet connection and try again.');
       setPhase({ kind: 'setup' });
     }
   };
 
   const close = () => {
     if (phase.kind === 'setup' || phase.kind === 'results') return router.back();
-    Alert.alert('Stop this party?', 'The picks so far will be lost.', [
-      { text: 'Keep going', style: 'cancel' },
-      { text: 'Stop', style: 'destructive', onPress: () => router.back() },
+    Alert.alert('End This Party?', 'Everyone’s choices so far will be lost.', [
+      { text: 'Keep Going', style: 'cancel' },
+      { text: 'End Party', style: 'destructive', onPress: () => router.back() },
     ]);
   };
 
   let body;
-  if (phase.kind === 'setup') body = <Setup settings={settings} update={update} onStart={start} />;
+  if (phase.kind === 'setup') body = <SetupFlow settings={settings} update={update} onStart={start} />;
   else if (phase.kind === 'loading' || !game) body = <Loading />;
   else if (phase.kind === 'handoff') {
     body = (
       <Handoff
         name={game.players[phase.player]}
         first={phase.player === 0}
+        previous={phase.player > 0 ? game.players[phase.player - 1] : null}
         count={game.deck.length}
         onReady={() => setPhase({ kind: 'swipe', player: phase.player })}
       />
@@ -94,6 +94,8 @@ export function LocalPartyScreen() {
         order={game.orders[p]}
         choices={game.choices[p]}
         onChange={(choices) => setGame({ ...game, choices: game.choices.map((c, i) => (i === p ? choices : c)) })}
+        allowLove={settings.loveSwipe}
+        showPlot={settings.showPlot}
         onDone={() => {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           setPhase(p + 1 < game.players.length ? { kind: 'handoff', player: p + 1 } : { kind: 'results' });
@@ -116,7 +118,7 @@ export function LocalPartyScreen() {
     <View style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
       {body}
-      <CloseButton onPress={close} />
+      {phase.kind === 'setup' ? null : <CloseButton onPress={close} />}
     </View>
   );
 }
@@ -131,122 +133,11 @@ function CloseButton({ onPress }: { onPress: () => void }) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Setup
-// ---------------------------------------------------------------------------
-
-function Setup({ settings, update, onStart }: {
-  settings: LocalSettings; update: (patch: Partial<LocalSettings>) => void; onStart: () => void;
-}) {
-  const insets = useSafeAreaInsets();
-  const { players, size, genres, includeRewatches } = settings;
-
-  const setPlayer = (i: number, name: string) => update({ players: players.map((p, j) => (j === i ? name : p)) });
-  const toggleGenre = (name: string) =>
-    update({ genres: genres.includes(name) ? genres.filter((g) => g !== name) : [...genres, name] });
-
-  return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <ScrollView
-        contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: space.xl, paddingBottom: insets.bottom + 40 }}
-        keyboardShouldPersistTaps="handled"
-        contentInsetAdjustmentBehavior="never">
-        <Text style={styles.eyebrow}>PASS THE PHONE</Text>
-        <Text style={styles.h1}>Pick a film together</Text>
-        <Text style={styles.lead}>
-          Everyone swipes the same films on this phone, one after another. Right is yes, left is no, up is love it.
-          Films everyone says yes to are your matches.
-        </Text>
-
-        <Text style={styles.section}>Who’s playing</Text>
-        <View style={styles.card}>
-          {players.map((p, i) => (
-            <View key={i} style={styles.playerRow}>
-              <View style={styles.avatar}><Text style={styles.avatarText}>{i + 1}</Text></View>
-              <TextInput
-                value={p}
-                onChangeText={(t) => setPlayer(i, t)}
-                placeholder={`Player ${i + 1}`}
-                placeholderTextColor={colors.textTertiary}
-                style={styles.playerInput}
-                autoCapitalize="words"
-                maxLength={20}
-                returnKeyType="done"
-                accessibilityLabel={`Player ${i + 1} name`}
-              />
-              {players.length > 2 ? (
-                <Pressable onPress={() => update({ players: players.filter((_, j) => j !== i) })} hitSlop={10}
-                  accessibilityRole="button" accessibilityLabel={`Remove player ${i + 1}`}>
-                  <Text style={styles.remove}>−</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ))}
-          {players.length < MAX_PLAYERS ? (
-            <Pressable onPress={() => update({ players: [...players, ''] })} style={styles.addPlayer} accessibilityRole="button">
-              <Text style={styles.addPlayerText}>+ Add player</Text>
-            </Pressable>
-          ) : null}
-        </View>
-
-        <View style={styles.sectionRow}>
-          <Text style={styles.section}>How many films</Text>
-          <Text style={styles.sizeValue}>{size}</Text>
-        </View>
-        <View style={styles.card}>
-          <Slider
-            value={size}
-            minimumValue={10}
-            maximumValue={50}
-            step={5}
-            onValueChange={(v) => update({ size: Math.round(v) })}
-            minimumTrackTintColor={colors.accent}
-            maximumTrackTintColor={colors.surfaceRaised}
-            accessibilityLabel="Number of films"
-          />
-          <Text style={styles.hint}>About {Math.max(1, Math.round((size * 4) / 60))} min per person.</Text>
-        </View>
-
-        <View style={styles.sectionRow}>
-          <Text style={styles.section}>Genres</Text>
-          {genres.length ? (
-            <Pressable onPress={() => update({ genres: [] })} hitSlop={8} accessibilityRole="button">
-              <Text style={styles.clear}>Any genre</Text>
-            </Pressable>
-          ) : <Text style={styles.hintInline}>Any genre</Text>}
-        </View>
-        <View style={styles.chips}>
-          {GENRES.map((g) => {
-            const on = genres.includes(g.name);
-            return (
-              <Pressable key={g.id} onPress={() => toggleGenre(g.name)} style={[styles.chip, on && styles.chipOn]}
-                accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
-                <Text style={[styles.chipText, on && { color: colors.onAccent }]}>{g.label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <View style={[styles.card, styles.switchRow, { marginTop: space.xl }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.switchTitle}>Include rewatches</Text>
-            <Text style={styles.hint}>Off: only films you haven’t logged as watched. On: your top-rated films can come up too.</Text>
-          </View>
-          <Switch value={includeRewatches} onValueChange={(v) => update({ includeRewatches: v })}
-            trackColor={{ true: colors.accent }} accessibilityLabel="Include rewatches" />
-        </View>
-
-        <Button title="Start" onPress={onStart} style={{ marginTop: space.xl }} />
-      </ScrollView>
-    </KeyboardAvoidingView>
-  );
-}
-
 function Loading() {
   return (
     <View style={styles.center}>
       <ActivityIndicator color={colors.accent} />
-      <Text style={[styles.lead, { textAlign: 'center', marginTop: space.lg }]}>Shuffling the deck…</Text>
+      <Text style={[styles.lead, { textAlign: 'center', marginTop: space.lg }]}>Finding films…</Text>
     </View>
   );
 }
@@ -255,23 +146,31 @@ function Loading() {
 // Hand-off and swiping
 // ---------------------------------------------------------------------------
 
-function Handoff({ name, first, count, onReady }: { name: string; first: boolean; count: number; onReady: () => void }) {
+function Handoff({ name, first, previous, count, onReady }: {
+  name: string; first: boolean; previous: string | null; count: number; onReady: () => void;
+}) {
   return (
     <View style={styles.center}>
       <LinearGradient colors={['#3A2A0E', colors.background]} style={StyleSheet.absoluteFill} />
-      <Text style={styles.eyebrow}>{first ? 'FIRST UP' : 'PASS THE PHONE'}</Text>
-      <Text style={[styles.h1, { textAlign: 'center', marginTop: space.sm }]}>{first ? name : `Hand it to ${name}`}</Text>
-      <Text style={[styles.lead, { textAlign: 'center', marginTop: space.md }]}>
-        {count} films. Swipe right for yes, left for no, up if you’d love to watch it.
-        {first ? '' : ' The last person’s picks stay hidden.'}
+      <SymbolView name={first ? 'hand.point.up.left.fill' : 'iphone.gen3.radiowaves.left.and.right'} size={56}
+        tintColor={colors.accent} type="hierarchical" />
+      <Text style={[styles.h1, { textAlign: 'center', marginTop: space.lg }]}>
+        {first ? `${name}, you’re up` : `Pass to ${name}`}
       </Text>
-      <Button title={`I’m ${name}, let’s go`} onPress={onReady} style={{ alignSelf: 'stretch', marginTop: space.xxl }} />
+      <Text style={[styles.lead, { textAlign: 'center', marginTop: space.md }]}>
+        {first
+          ? `Swipe right on films you’d watch tonight, and left on ones you wouldn’t. There are ${count}.`
+          : `${previous ?? 'The last person'}’s choices stay private until the end.`}
+      </Text>
+      <Button title={first ? 'Start' : `I’m ${name}`} onPress={onReady} style={{ alignSelf: 'stretch', marginTop: space.xxl }} />
     </View>
   );
 }
 
-function Swiping({ name, order, choices, onChange, onDone }: {
+function Swiping({ name, order, choices, onChange, onDone, allowLove, showPlot }: {
   name: string;
+  allowLove: boolean;
+  showPlot: boolean;
   order: DeckFilm[];
   choices: Record<string, Choice>;
   onChange: (choices: Record<string, Choice>) => void;
@@ -307,13 +206,13 @@ function Swiping({ name, order, choices, onChange, onDone }: {
         </View>
         <Pressable onPress={undo} disabled={!history.length} style={[styles.undo, !history.length && { opacity: 0.35 }]}
           hitSlop={10} accessibilityRole="button" accessibilityLabel="Undo last swipe">
-          <Text style={styles.undoText}>↺ Undo</Text>
+          <Text style={styles.undoText}>Undo</Text>
         </Pressable>
       </View>
       <View style={styles.progressTrack}>
         <View style={[styles.progressFill, { width: `${(done / order.length) * 100}%` }]} />
       </View>
-      <SwipeDeck films={remaining} onChoose={choose} allowLove />
+      <SwipeDeck films={remaining} onChoose={choose} allowLove={allowLove} showPlot={showPlot} />
     </View>
   );
 }
@@ -364,7 +263,7 @@ function Results({ game, onAgain }: { game: Game; onAgain: () => void }) {
   const open = async (film: DeckFilm) => {
     const id = await imdbIdFor(film);
     if (id) router.push({ pathname: '/film/[id]', params: { id } });
-    else Alert.alert('No details yet', 'Could not find this film’s details.');
+    else Alert.alert('Details Unavailable', 'This film’s details couldn’t be found.');
   };
 
   const picked = pick ? all.find((t) => t.film.key === pick) : undefined;
@@ -373,16 +272,17 @@ function Results({ game, onAgain }: { game: Game; onAgain: () => void }) {
   return (
     <ScrollView contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: space.xl, paddingBottom: insets.bottom + 40 }}
       contentInsetAdjustmentBehavior="never">
-      <Text style={styles.eyebrow}>RESULTS</Text>
       <Text style={styles.h1}>
-        {matches.length === 1 ? 'You have a match' : matches.length ? `${matches.length} matches` : 'No perfect match'}
+        {matches.length === 1 ? 'It’s a match' : matches.length ? `${matches.length} matches` : 'No perfect match'}
       </Text>
       <Text style={styles.lead}>
-        {matches.length
-          ? `Films all ${everyone} of you said yes to. Loved ones come first.`
-          : all.length
-            ? 'Nothing got a yes from everyone. These came closest.'
-            : 'Nobody said yes to anything. Try different genres or a bigger deck.'}
+        {matches.length === 1
+          ? 'Everyone said yes to this one.'
+          : matches.length
+            ? 'Everyone said yes to these. Films you loved are at the top.'
+            : all.length
+              ? 'Nothing got a yes from everyone, but these came close.'
+              : 'Nothing got a yes this time. Try a few more genres.'}
       </Text>
 
       {picked ? (
@@ -391,7 +291,7 @@ function Results({ game, onAgain }: { game: Game; onAgain: () => void }) {
             <Image source={picked.film.backdrop ?? picked.film.poster} style={StyleSheet.absoluteFill} contentFit="cover" />
           ) : null}
           <LinearGradient colors={['rgba(11,11,13,0)', 'rgba(11,11,13,0.9)']} style={StyleSheet.absoluteFill} />
-          <Text style={styles.eyebrow}>TONIGHT’S FILM</Text>
+          <Text style={styles.eyebrow}>TONIGHT’S PICK</Text>
           <Text style={styles.pickTitle}>{picked.film.title}</Text>
           <Text style={styles.hint}>Tap for details</Text>
         </Pressable>
@@ -418,9 +318,9 @@ function Results({ game, onAgain }: { game: Game; onAgain: () => void }) {
       </View>
 
       {pool.length > 1 ? (
-        <Button title={pick ? 'Pick again' : 'Decide for us'} onPress={decide} style={{ marginTop: space.xl }} />
+        <Button title={pick ? 'Choose Again' : 'Choose for Us'} onPress={decide} style={{ marginTop: space.xl }} />
       ) : null}
-      <Button title="New party" variant="secondary" onPress={onAgain} style={{ marginTop: space.sm }} />
+      <Button title="Start Over" variant="secondary" onPress={onAgain} style={{ marginTop: space.sm }} />
     </ScrollView>
   );
 }

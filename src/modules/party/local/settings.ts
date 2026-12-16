@@ -7,10 +7,24 @@ export type LocalSettings = {
   /** TMDB genre names; empty = any. */
   genres: string[];
   includeRewatches: boolean;
+  /** Swipe up for "love it". */
+  loveSwipe: boolean;
+  /** Short plot on each card. */
+  showPlot: boolean;
+  /** Each person sees the films in their own order. */
+  shuffleEach: boolean;
 };
 
 const KEY = 'party:local-settings';
-export const DEFAULT_SETTINGS: LocalSettings = { players: ['', ''], size: 30, genres: [], includeRewatches: false };
+export const DEFAULT_SETTINGS: LocalSettings = {
+  players: ['', ''],
+  size: 30,
+  genres: [],
+  includeRewatches: false,
+  loveSwipe: true,
+  showPlot: true,
+  shuffleEach: true,
+};
 
 export function loadSettings(): LocalSettings {
   try {

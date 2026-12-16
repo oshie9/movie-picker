@@ -35,6 +35,8 @@ type Props = {
   onChoose: (film: DeckFilm, choice: Choice) => void;
   /** Swipe up / star button for "love it". */
   allowLove?: boolean;
+  /** Short plot on the card. On by default. */
+  showPlot?: boolean;
 };
 
 // The package's class typings predate React 19's; it is a normal component at runtime.
@@ -42,7 +44,7 @@ const MaskedView = RNMaskedView as unknown as ComponentType<ViewProps & { maskEl
 
 const loglines = new Map<string, string | null>();
 
-export function SwipeDeck({ films, onChoose, allowLove }: Props) {
+export function SwipeDeck({ films, onChoose, allowLove, showPlot = true }: Props) {
   const { width, height } = useWindowDimensions();
   const [pan] = useState(() => new Animated.ValueXY());
   const top = films[0];
@@ -98,14 +100,14 @@ export function SwipeDeck({ films, onChoose, allowLove }: Props) {
       <View style={styles.stack}>
         {next ? (
           <Animated.View style={[styles.card, { opacity: behindOpacity, transform: [{ scale: behindScale }, { translateY: 10 }] }]}>
-            <Card key={next.key} film={next} />
+            <Card key={next.key} film={next} showPlot={showPlot} />
           </Animated.View>
         ) : null}
         <Animated.View
           key={top.key}
           {...responder.panHandlers}
           style={[styles.card, { transform: [{ translateX: pan.x }, { translateY: pan.y }, { rotate }] }]}>
-          <Card film={top} />
+          <Card film={top} showPlot={showPlot} />
           <Animated.View style={[styles.stamp, styles.stampLike, { opacity: likeOpacity }]}>
             <Text style={[styles.stampText, { color: GREEN }]}>YES</Text>
           </Animated.View>
@@ -163,10 +165,10 @@ function EdgeBlur({ side, tint, progress }: { side: 'left' | 'right' | 'top'; ti
   );
 }
 
-function Card({ film }: { film: DeckFilm }) {
+function Card({ film, showPlot }: { film: DeckFilm; showPlot: boolean }) {
   const cached = film.imdbID ? loglines.get(film.imdbID) : undefined;
   const [fetched, setFetched] = useState<string | null | undefined>(cached);
-  const imdbID = film.overview ? null : film.imdbID;
+  const imdbID = film.overview || !showPlot ? null : film.imdbID;
 
   useEffect(() => {
     if (!imdbID || loglines.has(imdbID)) return;
@@ -180,7 +182,7 @@ function Card({ film }: { film: DeckFilm }) {
     return () => { cancelled = true; };
   }, [imdbID]);
 
-  const logline = film.overview || fetched;
+  const logline = showPlot ? film.overview || fetched : null;
   const meta = [film.year, film.genres.slice(0, 2).join(', '), formatRuntime(film.runtimeMinutes ?? null)]
     .filter(Boolean).join(' · ');
   return (
