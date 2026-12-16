@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { colors } from '@/constants/theme';
+import { AccountProvider } from '@/lib/account';
 import { LogProvider } from '@/lib/store';
 
 SplashScreen.preventAutoHideAsync();
@@ -13,6 +14,13 @@ const theme = {
   ...DarkTheme,
   colors: { ...DarkTheme.colors, background: colors.background, card: colors.background, primary: colors.accent, text: colors.text },
 };
+
+const pageHeader = {
+  headerStyle: { backgroundColor: colors.background },
+  headerTintColor: colors.text,
+  headerShadowVisible: false,
+  headerBackButtonDisplayMode: 'minimal',
+} as const;
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({ DMSerifDisplay_400Regular });
@@ -26,6 +34,7 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={theme}>
       <LogProvider>
+        <AccountProvider>
         <StatusBar style="light" />
         <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -33,7 +42,10 @@ export default function RootLayout() {
             name="film/[id]"
             options={{ headerTransparent: true, headerTitle: '', headerTintColor: colors.text, headerBackButtonDisplayMode: 'minimal' }}
           />
+          <Stack.Screen name="friend/[id]" options={pageHeader} />
+          <Stack.Screen name="room/[id]" options={pageHeader} />
         </Stack>
+        </AccountProvider>
       </LogProvider>
     </ThemeProvider>
   );

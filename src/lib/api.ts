@@ -87,3 +87,64 @@ export function formatRuntime(minutes: number | null) {
   const m = minutes % 60;
   return h ? `${h}h ${m}m` : `${m}m`;
 }
+
+export type DiscoverFilm = {
+  imdbID: string;
+  title: string;
+  year: string;
+  poster: string | null;
+  backdrop: string | null;
+  genres: string[];
+  runtimeMinutes: number | null;
+};
+
+/**
+ * Well-loved films from TMDB, used to fill a party deck when the group's own lists run short.
+ * Skips anything in `exclude` (IMDb ids). Returns at most `count` films, in random order.
+ */
+export async function discoverFilms(count: number, exclude: Set<string>): Promise<DiscoverFilm[]> {
+  if (!TMDB_KEY || count <= 0) return [];
+  const pages = [1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5).slice(0, 3);
+  const lists = await Promise.all(
+    pages.flatMap((page) =>
+      ['top_rated', 'popular'].map(async (list) => {
+        const qs = new URLSearchParams({ api_key: TMDB_KEY, page: String(page) });
+        const res = await fetch(`${TMDB_URL}/movie/${list}?${qs}`);
+        if (!res.ok) return [];
+        const data = await res.json();
+        return (data.results ?? []) as { id: number; adult?: boolean }[];
+      }),
+    ),
+  );
+  const ids = [...new Set(lists.flat().filter((m) => !m.adult).map((m) => m.id))].sort(() => Math.random() - 0.5);
+
+  const out: DiscoverFilm[] = [];
+  for (let i = 0; i < ids.length && out.length < count; i += 10) {
+    const batch = await Promise.all(
+      ids.slice(i, i + 10).map(async (id) => {
+        const qs = new URLSearchParams({ api_key: TMDB_KEY, append_to_response: 'external_ids' });
+        const res = await fetch(`${TMDB_URL}/movie/${id}?${qs}`);
+        if (!res.ok) return null;
+        const m = await res.json();
+        const imdbID: string | undefined = m.imdb_id ?? m.external_ids?.imdb_id;
+        if (!imdbID || exclude.has(imdbID)) return null;
+        return {
+          imdbID,
+          title: m.title as string,
+          year: (m.release_date as string | undefined)?.slice(0, 4) ?? '',
+          poster: m.poster_path ? `${TMDB_IMG}/w500${m.poster_path}` : null,
+          backdrop: m.backdrop_path ? `${TMDB_IMG}/w1280${m.backdrop_path}` : null,
+          genres: ((m.genres ?? []) as { name: string }[]).map((g) => g.name),
+          runtimeMinutes: m.runtime || null,
+        } satisfies DiscoverFilm;
+      }),
+    );
+    for (const f of batch) {
+      if (f && out.length < count && !exclude.has(f.imdbID)) {
+        exclude.add(f.imdbID);
+        out.push(f);
+      }
+    }
+  }
+  return out;
+}
