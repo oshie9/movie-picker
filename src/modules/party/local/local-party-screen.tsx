@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, Stack, usePreventRemove, useNavigation } from 'expo-router';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -16,7 +16,7 @@ import { buildLocalDeck, drawOne, shuffledFor } from './deck';
 import { FinalThree, FinalThreeBackground, type FinalCard } from './final-three';
 import { HoldButton } from './hold-button';
 import { MatchPill, type MatchEvent } from './match-pill';
-import { Reveal } from './reveal';
+import { Reveal, type Winner } from './reveal';
 import { clearSession, loadSession, saveSession, swipesSoFar, type Game } from './session';
 import { loadSettings, playerName, saveSettings, type LocalSettings } from './settings';
 import { SetupFlow } from './setup-flow';
@@ -27,7 +27,7 @@ type Phase =
   | { kind: 'handoff'; player: number }
   | { kind: 'swipe'; player: number }
   | { kind: 'results' }
-  | { kind: 'reveal'; film: DeckFilm };
+  | { kind: 'reveal'; winner: Winner };
 
 /**
  * Pass-the-phone party: everyone swipes the same films on one phone, then the matches show up.
@@ -103,7 +103,7 @@ export function LocalPartyScreen() {
 
   let body;
   if (phase.kind === 'setup') body = <SetupFlow settings={settings} update={update} onStart={start} />;
-  else if (phase.kind === 'reveal') body = <Reveal film={phase.film} />;
+  else if (phase.kind === 'reveal') body = <Reveal winner={phase.winner} />;
   else if (phase.kind === 'loading' || !game) body = <Loading />;
   else if (phase.kind === 'handoff') {
     body = (
@@ -138,7 +138,7 @@ export function LocalPartyScreen() {
     body = (
       <Results
         game={game}
-        onLock={(film) => { clearSession(); setPhase({ kind: 'reveal', film }); }}
+        onLock={(winner) => { clearSession(); setPhase({ kind: 'reveal', winner }); }}
         onAgain={() => {
           clearSession();
           setGame(null);
@@ -285,10 +285,15 @@ function tally(game: Game): Tally[] {
     .sort((a, b) => b.yes - a.yes || b.love - a.love);
 }
 
-function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; onLock: (film: DeckFilm) => void }) {
+function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; onLock: (winner: Winner) => void }) {
   const insets = useSafeAreaInsets();
   const everyone = game.players.length;
-  const [cards] = useState(() => tally(game).slice(0, 3));
+  // Every film everyone said yes to; if there's none, the three that came closest.
+  const [cards] = useState(() => {
+    const all = tally(game);
+    const perfect = all.filter((t) => t.yes === everyone);
+    return perfect.length ? perfect : all.slice(0, 3);
+  });
   const matches = cards.filter((t) => t.yes === everyone).length;
   const [selected, setSelected] = useState(0);
   const [rolling, setRolling] = useState(false);
@@ -317,10 +322,11 @@ function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; o
   };
 
   const lock = () => {
-    const film = cards[selected]?.film;
-    if (!film) return;
+    const card = cards[selected];
+    if (!card) return;
     // Let go into darkness, then the reveal takes over.
-    Animated.timing(fade, { toValue: 0, duration: 520, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(() => onLock(film));
+    Animated.timing(fade, { toValue: 0, duration: 520, easing: Easing.in(Easing.quad), useNativeDriver: true })
+      .start(() => onLock({ ...card, players: everyone }));
   };
 
   if (!cards.length) {
@@ -334,21 +340,28 @@ function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; o
     );
   }
 
-  const heading = matches === 1 ? 'It’s a match' : matches > 1 ? 'Your final three' : 'So close';
+  const NUMBER_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+  const heading = matches === 1
+    ? 'It’s a match'
+    : matches > 1
+      ? `Your final ${NUMBER_WORDS[matches] ?? matches}`
+      : 'So close';
   return (
     <Animated.View style={{ flex: 1, opacity: fade }}>
       <FinalThreeBackground cards={cards} selected={selected} />
       <View style={{ flex: 1, paddingTop: insets.top + 56 }}>
-        <Text style={[styles.h1, styles.resultsTitle]}>{cards.length < 3 && matches > 1 ? 'Your matches' : heading}</Text>
-        <View style={{ marginTop: space.xl }}>
+        <Text style={[styles.h1, styles.resultsTitle]}>{heading}</Text>
+        {!matches ? <Text style={[styles.lead, styles.resultsTitle]}>Nobody agreed on everything. These came closest.</Text> : null}
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: space.xl, paddingBottom: space.lg }}
+          contentInsetAdjustmentBehavior="never" showsVerticalScrollIndicator={false}>
           <FinalThree cards={cards} players={everyone} selected={selected} onSelect={(i) => !rolling && setSelected(i)} />
-        </View>
-        {cards.length > 1 ? (
-          <Pressable onPress={decide} disabled={rolling} style={styles.textButton} accessibilityRole="button">
-            <SymbolView name="dice.fill" size={16} tintColor={colors.text} />
-            <Text style={styles.textButtonLabel}>Choose for Us</Text>
-          </Pressable>
-        ) : null}
+          {cards.length > 1 ? (
+            <Pressable onPress={decide} disabled={rolling} style={styles.textButton} accessibilityRole="button">
+              <SymbolView name="dice.fill" size={16} tintColor={colors.text} />
+              <Text style={styles.textButtonLabel}>Choose for Us</Text>
+            </Pressable>
+          ) : null}
+        </ScrollView>
       </View>
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
         <HoldButton label="Hold to Lock In" onComplete={lock} />

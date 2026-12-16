@@ -11,11 +11,12 @@ import type { DeckFilm } from '../swipe-deck';
 
 export type FinalCard = { film: DeckFilm; yes: number; love: number };
 
-const PEEK = 64;
 const GAP = 14;
+/** How much of each tucked-away pass shows. Tighter when there are many. */
+const peekFor = (n: number) => (n > 4 ? 54 : 64);
 
 /** A smaller copy of a TMDB image, for the blurred page background. */
-const small = (url: string | null | undefined) => url?.replace(/\/w\d+\//, '/w300/') ?? null;
+const small = (url: string | null | undefined) => (typeof url === 'string' ? url.replace(/\/w\d+\//, '/w300/') : url ?? null);
 
 /**
  * The page wash behind the cards: the selected film's artwork, heavily blurred, so its colour
@@ -45,8 +46,8 @@ export function FinalThreeBackground({ cards, selected }: { cards: FinalCard[]; 
 }
 
 /**
- * Up to three films as Apple Wallet passes. The chosen one sits on top at full size; the others
- * tuck in underneath with only their title showing. Tap one to bring it forward.
+ * Every finalist as an Apple Wallet pass, however many there are. The chosen one sits on top at
+ * full size; the others tuck in underneath with only their title showing. Tap one to bring it forward.
  * Self-contained: the results page works with a plain list if this file is removed.
  */
 export function FinalThree({ cards, players, selected, onSelect }: {
@@ -57,9 +58,10 @@ export function FinalThree({ cards, players, selected, onSelect }: {
 }) {
   const { width } = useWindowDimensions();
   const cardW = width - 40;
-  const cardH = Math.round(cardW * 0.62);
+  const cardH = Math.round(cardW * (cards.length > 3 ? 0.56 : 0.62));
   const [ys] = useState(() => cards.map(() => new Animated.Value(900)));
   const [scales] = useState(() => cards.map(() => new Animated.Value(1)));
+  const PEEK = peekFor(cards.length);
 
   // Where each card rests: the chosen one on top, the rest stacked below it in their usual order.
   const slots = (() => {
@@ -88,9 +90,10 @@ export function FinalThree({ cards, players, selected, onSelect }: {
     return () => anim.stop();
   }, [slotKey, ys, scales, selected]);
 
-  const height = cardH + (cards.length > 1 ? GAP + (cards.length - 1) * PEEK : 0) + 8;
-  // Draw order: lower slots on top of higher ones, like a stack of passes.
-  const order = cards.map((_, i) => i).sort((a, b) => slots[b] - slots[a]);
+  // Tall enough for the last pass to show in full.
+  const height = Math.max(...slots) + cardH + 8;
+  // Draw order: each pass further down covers the one above it, leaving that one's title showing.
+  const order = cards.map((_, i) => i).sort((a, b) => slots[a] - slots[b]);
 
   return (
     <View style={{ height, width: cardW, alignSelf: 'center' }}>
@@ -135,7 +138,7 @@ const styles = StyleSheet.create({
     position: 'absolute', left: 0, right: 0, top: 0, borderRadius: 18, overflow: 'hidden', backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.18)',
   },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 10, height: PEEK, paddingHorizontal: 18 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 56, paddingHorizontal: 18 },
   title: { flex: 1, fontFamily: fonts.serif, fontSize: 26, color: '#fff' },
   love: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   loveText: { fontSize: 13, fontWeight: '600', color: '#fff' },
