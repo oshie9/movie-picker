@@ -23,13 +23,15 @@ Owns the **Party** tab and the pages it opens:
   - `reveal.tsx`: the winner page: light falls, a ring of light sweeps in, a pedestal rises and the
     poster settles onto it with a thud; laurels "The Winner", party consensus with avatars, and
     Where to Watch (TMDB watch page), My List (adds to the watchlist) and ⓘ.
-  - `ambient.tsx`: cinema light behind the swipe stack from the current film's artwork.
 - `swipe-deck.tsx`: the shared swipe stack used by both party kinds. Gestures and motion run on the
   UI thread (Gesture Handler v3 + Reanimated), and which card is on top is tracked there too, so the
   next card is promoted in the same frame the last one leaves. Active card with a warm rim (green or
   red as it heads off), two cards fanned behind it, glass ✕ and glowing heart buttons, tap a card for
   the plot sheet, double-tap to love.
 - `room-screen.tsx`: the online party (`/room/[id]`): lobby, swiping, match, shortlist. Edge-swipe back is off while swiping.
+
+Built on the shared design system (`@/design`): colours, type (SF Pro), springs, haptics, Button,
+IconButton and AmbientGlow come from there, so Party feels like every other page.
 
 Route files in `src/app/` only re-export these screens.
 Uses the shared account (`@/lib/account`), party data (`@/lib/party`) and Supabase client (`@/lib/supabase`).

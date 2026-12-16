@@ -1,10 +1,9 @@
 import { BlurView } from 'expo-blur';
-import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text } from 'react-native';
 
-import { colors } from '@/constants/theme';
+import { colors, haptics } from '@/design';
 
 /** One match moment. A new id plays the pill again, even for the same film. */
 export type MatchEvent = { id: number; title: string };
@@ -20,7 +19,7 @@ export function MatchPill({ event, top }: { event: MatchEvent | null; top: numbe
 
   useEffect(() => {
     if (id == null) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
+    haptics.tap();
     t.setValue(0);
     const anim = Animated.sequence([
       Animated.spring(t, { toValue: 1, useNativeDriver: true, damping: 16, stiffness: 240, mass: 0.8 }),

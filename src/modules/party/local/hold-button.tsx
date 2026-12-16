@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
-import { colors } from '@/constants/theme';
+import { colors } from '@/design';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 

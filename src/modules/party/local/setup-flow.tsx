@@ -1,5 +1,4 @@
 import Slider from '@react-native-community/slider';
-import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -8,7 +7,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, radius, space } from '@/constants/theme';
+import { colors, radius, space, haptics } from '@/design';
 
 import { GENRES } from './deck';
 import type { LocalSettings } from './settings';
@@ -39,7 +38,7 @@ export function SetupFlow({ settings, update, onStart }: Props) {
 
   const go = (to: number) => {
     direction.current = to > step ? 1 : -1;
-    Haptics.selectionAsync();
+    haptics.select();
     setStep(to);
   };
   const next = () => (step + 1 < STEPS ? go(step + 1) : onStart());
@@ -178,7 +177,7 @@ function CountStep({ settings, update }: StepProps) {
         onValueChange={(v) => {
           const n = Math.round(v);
           if (n !== size) {
-            Haptics.selectionAsync();
+            haptics.select();
             update({ size: n });
           }
         }}
@@ -199,7 +198,7 @@ function CountStep({ settings, update }: StepProps) {
 function GenresStep({ settings, update }: StepProps) {
   const { genres } = settings;
   const toggle = (name: string) => {
-    Haptics.selectionAsync();
+    haptics.select();
     update({ genres: genres.includes(name) ? genres.filter((g) => g !== name) : [...genres, name] });
   };
   return (
@@ -240,7 +239,7 @@ function TimeStep({ settings, update }: StepProps) {
         {TIME_CHOICES.map((c, i) => {
           const on = settings.maxMinutes === c.minutes;
           return (
-            <Pressable key={c.title} onPress={() => { Haptics.selectionAsync(); update({ maxMinutes: c.minutes }); }}
+            <Pressable key={c.title} onPress={() => { haptics.select(); update({ maxMinutes: c.minutes }); }}
               style={[styles.row, styles.optionRow, i > 0 && styles.rowBorder]}
               accessibilityRole="radio" accessibilityState={{ selected: on }}>
               <View style={{ flex: 1 }}>
@@ -276,7 +275,7 @@ function OptionsStep({ settings, update }: StepProps) {
             <Switch
               value={settings[r.key] as boolean}
               onValueChange={(v) => update({ [r.key]: v } as Partial<LocalSettings>)}
-              trackColor={{ true: '#30D158' }}
+              trackColor={{ true: colors.success }}
               accessibilityLabel={r.title}
             />
           </View>

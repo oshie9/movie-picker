@@ -1,21 +1,17 @@
-import { BlurView } from 'expo-blur';
-import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, Stack, usePreventRemove, useNavigation } from 'expo-router';
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/button';
-import { colors, space } from '@/constants/theme';
+import { AmbientGlow, Button, colors, haptics, IconButton, space } from '@/design';
 import { useLog } from '@/lib/store';
 
 import { SwipeDeck, type Choice, type DeckFilm } from '../swipe-deck';
 import { buildLocalDeck, drawOne, shuffledFor } from './deck';
 import { FinalThree, FinalThreeBackground, type FinalCard } from './final-three';
 import { HoldButton } from './hold-button';
-import { Ambient } from './ambient';
 import { MatchPill, type MatchEvent } from './match-pill';
 import { Reveal, type Winner } from './reveal';
 import { clearSession, loadSession, saveSession, swipesSoFar, type Game } from './session';
@@ -138,7 +134,7 @@ export function LocalPartyScreen() {
         })}
         allowLove={settings.loveSwipe}
         onDone={() => {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          haptics.success();
           setPhase(p + 1 < game.players.length ? { kind: 'handoff', player: p + 1 } : { kind: 'results' });
         }}
       />
@@ -167,22 +163,9 @@ export function LocalPartyScreen() {
   );
 }
 
-/** A small frosted circle with an SF Symbol, like the controls over Apple TV artwork. */
-function GlassIcon({ symbol, label, onPress, disabled, style }: {
-  symbol: SFSymbol; label: string; onPress: () => void; disabled?: boolean; style?: object;
-}) {
-  return (
-    <Pressable onPress={onPress} disabled={disabled} hitSlop={12} accessibilityRole="button" accessibilityLabel={label}
-      style={({ pressed }) => [styles.glassIcon, style, disabled && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.92 }] }]}>
-      <BlurView intensity={40} tint="systemChromeMaterialDark" style={StyleSheet.absoluteFill} />
-      <SymbolView name={symbol} size={15} weight="semibold" tintColor={colors.text} />
-    </Pressable>
-  );
-}
-
 function CloseButton({ onPress }: { onPress: () => void }) {
   const insets = useSafeAreaInsets();
-  return <GlassIcon symbol="xmark" label="End party" onPress={onPress} style={[styles.close, { top: insets.top + 6 }]} />;
+  return <IconButton icon="xmark" accessibilityLabel="End party" onPress={onPress} style={[styles.close, { top: insets.top + 6 }]} />;
 }
 
 function Loading() {
@@ -250,14 +233,13 @@ function Swiping({ name, player, players, order, choices, isMatch, onPick, onDon
   const undo = () => {
     const last = history[history.length - 1];
     if (!last) return;
-    Haptics.selectionAsync();
     onPick(last, null);
     setHistory((h) => h.slice(0, -1));
   };
 
   return (
     <View style={{ flex: 1 }}>
-      <Ambient film={remaining[0]} />
+      <AmbientGlow image={remaining[0]?.poster ?? remaining[0]?.backdrop} strength={0.55} />
       <View style={{ flex: 1, paddingTop: insets.top + 4, paddingHorizontal: space.lg, paddingBottom: Math.max(insets.bottom, 12) }}>
         <View style={styles.swipeTop}>
           <View style={styles.swipeTitle}>
@@ -267,8 +249,9 @@ function Swiping({ name, player, players, order, choices, isMatch, onPick, onDon
               {players > 1 ? `Player ${player + 1} of ${players}  ·  ` : ''}{Math.min(done + 1, order.length)} of {order.length}
             </Text>
           </View>
-          <GlassIcon symbol="arrow.uturn.backward" label="Undo last swipe" onPress={undo} disabled={!history.length}
-            style={styles.undo} />
+          <View style={[styles.undo, !history.length && styles.off]} pointerEvents={history.length ? 'auto' : 'none'}>
+            <IconButton icon="arrow.uturn.backward" accessibilityLabel="Undo last swipe" onPress={undo} haptic="select" />
+          </View>
         </View>
         <Segments players={players} player={player} fraction={order.length ? done / order.length : 0} />
         <SwipeDeck films={remaining} onChoose={choose} allowLove={allowLove} />
@@ -347,9 +330,9 @@ function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; o
       timers.current.push(setTimeout(() => {
         setSelected((selected + k) % cards.length);
         if (k === steps) {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          haptics.success();
           setRolling(false);
-        } else Haptics.selectionAsync();
+        } else haptics.select();
       }, t));
     }
   };
@@ -416,10 +399,6 @@ function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; o
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: space.xl, backgroundColor: colors.background },
-  glassIcon: {
-    width: 36, height: 36, borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)',
-  },
   close: { position: 'absolute', left: space.lg },
   h1: { fontSize: 34, lineHeight: 40, fontWeight: '800', letterSpacing: -0.6, color: colors.text },
   lead: { fontSize: 15, lineHeight: 22, color: colors.textSecondary, marginTop: space.sm },
@@ -428,6 +407,7 @@ const styles = StyleSheet.create({
   swipeName: { fontSize: 22, fontWeight: '700', letterSpacing: -0.3, color: colors.text },
   swipeCount: { fontSize: 13, color: colors.textSecondary, fontVariant: ['tabular-nums'] },
   undo: { position: 'absolute', right: 0, top: 2 },
+  off: { opacity: 0.35 },
   segments: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10, marginBottom: 8 },
   segment: { width: 34, height: 3, borderRadius: 1.5, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
   segmentNow: { width: 52 },

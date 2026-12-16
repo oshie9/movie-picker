@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, Animated, Pressable, StyleSheet, Text, useWin
 
 import { PosterTile } from '@/components/poster-tile';
 import { StretchyHeader, useStretchyScroll } from '@/components/stretchy-header';
-import { colors, radius, space } from '@/constants/theme';
+import { colors, radius, space } from '@/design';
 import { useAccount } from '@/lib/account';
 import type { LogRow } from '@/lib/social-types';
 import { starString } from '@/lib/store';
@@ -119,5 +119,5 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: colors.accent },
   chipText: { fontSize: 14, fontWeight: '600', color: colors.text },
   remove: { alignItems: 'center', marginTop: space.xxl },
-  removeText: { color: '#FF453A', fontSize: 15, fontWeight: '600' },
+  removeText: { color: colors.danger, fontSize: 15, fontWeight: '600' },
 });
