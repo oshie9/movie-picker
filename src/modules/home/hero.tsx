@@ -70,7 +70,7 @@ export function Hero({ film, eyebrow, scrollY }: { film: HeroFilm; eyebrow: stri
           <Image source={film.backdrop ?? film.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
         ) : null}
         <LinearGradient
-          colors={['rgba(11,11,13,0.35)', 'rgba(11,11,13,0)', 'rgba(11,11,13,0.8)', colors.background]}
+          colors={['rgba(11,11,13,0.15)', 'rgba(11,11,13,0)', 'rgba(11,11,13,0.8)', colors.background]}
           locations={[0, 0.25, 0.65, 1]}
           style={StyleSheet.absoluteFill}
         />

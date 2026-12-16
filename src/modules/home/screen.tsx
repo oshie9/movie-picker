@@ -34,7 +34,7 @@ export function HomeScreen() {
   const [first, second, ...rest] = feed.rows;
 
   return (
-    <Animated.ScrollView ref={scrollRef} style={styles.screen} contentContainerStyle={{ paddingBottom: 48 }}
+    <Animated.ScrollView ref={scrollRef} style={styles.screen} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}
       contentInsetAdjustmentBehavior="never" scrollEventThrottle={16}>
       {hero ? (
         <Hero film={hero.film} eyebrow={hero.eyebrow} scrollY={scrollY} />

@@ -40,7 +40,14 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen
             name="film/[id]"
-            options={{ headerTransparent: true, headerTitle: '', headerTintColor: colors.text, headerBackButtonDisplayMode: 'minimal' }}
+            options={{
+              headerTransparent: true,
+              headerTitle: '',
+              headerTintColor: colors.text,
+              headerBackButtonDisplayMode: 'minimal',
+              // iOS 26 dims content under a transparent header; the film banner should run to the top edge.
+              scrollEdgeEffects: { top: 'hidden' },
+            }}
           />
           <Stack.Screen name="friend/[id]" options={pageHeader} />
           <Stack.Screen name="room/[id]" options={pageHeader} />
