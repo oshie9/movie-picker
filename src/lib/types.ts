@@ -13,6 +13,8 @@ export type FilmDetails = {
   runtimeMinutes: number | null;
   genres: string[];
   director: string | null;
+  /** Production countries, from OMDb ("United States, France"). */
+  countries: string[];
   writer: string | null;
   actors: string[];
   /** IMDb's plot outline, served by OMDb. */
@@ -41,4 +43,12 @@ export type LogEntry = {
   updatedAt: string;
   /** ISO timestamp of when it was first marked watched. */
   watchedAt: string | null;
+  /**
+   * One ISO date per viewing, oldest first, so rewatches count. Older entries may not have it:
+   * read it through `viewingsOf(entry)`, which falls back to `watchedAt`.
+   */
+  viewings?: string[];
+  /** Saved for Profile (taste, passport, achievements). Missing on entries logged before Dec 2026. */
+  director?: string | null;
+  countries?: string[];
 };

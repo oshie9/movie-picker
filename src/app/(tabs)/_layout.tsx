@@ -23,9 +23,9 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label>Party</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'person.3', selected: 'person.3.fill' }} />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="stats" disableAutomaticContentInsets>
-        <NativeTabs.Trigger.Label>Stats</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="chart.bar.fill" />
+      <NativeTabs.Trigger name="profile" disableAutomaticContentInsets>
+        <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} />
       </NativeTabs.Trigger>
       {/* iOS 26 shows the search tab on its own, at the bottom right, like Apple TV and Music. */}
       <NativeTabs.Trigger name="search" role="search">
