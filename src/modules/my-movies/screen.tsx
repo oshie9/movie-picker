@@ -100,7 +100,7 @@ function Grid({ header, scrollY, topInset }: GridProps) {
       keyExtractor={(f) => f.imdbID}
       numColumns={3}
       columnWrapperStyle={styles.column}
-      contentContainerStyle={[styles.grid, { paddingTop: topInset, paddingBottom: insets.bottom + 64 }]}
+      contentContainerStyle={[styles.grid, { paddingTop: topInset, paddingBottom: insets.bottom + 80 }]}
       contentInsetAdjustmentBehavior="never"
       ListHeaderComponent={
         <View style={styles.pills}>
