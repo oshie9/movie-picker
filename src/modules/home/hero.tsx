@@ -3,13 +3,17 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Link, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { SharedValue } from 'react-native-reanimated';
 
 import { colors, fonts, radius, space } from '@/constants/theme';
 import { formatRuntime, getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
 import type { FilmDetails } from '@/lib/types';
 
+import { StretchyBackdrop } from './stretchy';
 import { imdbIdFor } from './tmdb';
+
+export const HERO_HEIGHT = 600;
 
 export type HeroFilm = {
   title: string;
@@ -24,7 +28,7 @@ export type HeroFilm = {
 };
 
 /** Full-bleed banner at the top of Home: backdrop, serif title, details row, IMDb logline, pill buttons. */
-export function Hero({ film, eyebrow }: { film: HeroFilm; eyebrow: string }) {
+export function Hero({ film, eyebrow, scrollY }: { film: HeroFilm; eyebrow: string; scrollY: SharedValue<number> }) {
   const router = useRouter();
   const { get, update, remove } = useLog();
   const [details, setDetails] = useState<{ key: string; film: FilmDetails } | null>(null);
@@ -60,14 +64,17 @@ export function Hero({ film, eyebrow }: { film: HeroFilm; eyebrow: string }) {
 
   return (
     <View style={styles.hero}>
-      {film.backdrop || film.poster ? (
-        <Image source={film.backdrop ?? film.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
-      ) : null}
-      <LinearGradient
-        colors={['rgba(11,11,13,0.35)', 'rgba(11,11,13,0)', 'rgba(11,11,13,0.8)', colors.background]}
-        locations={[0, 0.25, 0.65, 1]}
-        style={StyleSheet.absoluteFill}
-      />
+      <StretchyBackdrop scrollY={scrollY} height={HERO_HEIGHT}>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface }]} />
+        {film.backdrop || film.poster ? (
+          <Image source={film.backdrop ?? film.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
+        ) : null}
+        <LinearGradient
+          colors={['rgba(11,11,13,0.35)', 'rgba(11,11,13,0)', 'rgba(11,11,13,0.8)', colors.background]}
+          locations={[0, 0.25, 0.65, 1]}
+          style={StyleSheet.absoluteFill}
+        />
+      </StretchyBackdrop>
       <View style={styles.body}>
         <Text style={styles.eyebrow}>{eyebrow}</Text>
         <Text style={styles.title} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>{film.title}</Text>
@@ -124,7 +131,7 @@ export function Welcome({ top }: { top: number }) {
 }
 
 const styles = StyleSheet.create({
-  hero: { height: 600, justifyContent: 'flex-end', backgroundColor: colors.surface },
+  hero: { height: HERO_HEIGHT, justifyContent: 'flex-end' },
   body: { paddingHorizontal: space.xl, paddingBottom: space.sm },
   eyebrow: { fontSize: 11, fontWeight: '700', letterSpacing: 1.5, color: colors.accent },
   title: { fontFamily: fonts.serif, fontSize: 46, lineHeight: 50, color: colors.text, marginTop: space.sm },

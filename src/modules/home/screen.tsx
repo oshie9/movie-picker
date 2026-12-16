@@ -1,10 +1,11 @@
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedRef, useScrollOffset } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, space } from '@/constants/theme';
 import { useLog } from '@/lib/store';
 
-import { Hero, Welcome, type HeroFilm } from './hero';
+import { HERO_HEIGHT, Hero, Welcome, type HeroFilm } from './hero';
 import { FeedShelf, LogShelf } from './shelf';
 import { useHomeFeed } from './use-home-feed';
 
@@ -13,6 +14,8 @@ export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { entries } = useLog();
   const feed = useHomeFeed();
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
+  const scrollY = useScrollOffset(scrollRef);
   const watched = entries.filter((e) => e.status === 'watched');
   const watchlist = entries.filter((e) => e.status === 'watchlist');
 
@@ -31,9 +34,10 @@ export function HomeScreen() {
   const [first, second, ...rest] = feed.rows;
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: 48 }} contentInsetAdjustmentBehavior="never">
+    <Animated.ScrollView ref={scrollRef} style={styles.screen} contentContainerStyle={{ paddingBottom: 48 }}
+      contentInsetAdjustmentBehavior="never" scrollEventThrottle={16}>
       {hero ? (
-        <Hero film={hero.film} eyebrow={hero.eyebrow} />
+        <Hero film={hero.film} eyebrow={hero.eyebrow} scrollY={scrollY} />
       ) : feed.loading ? (
         <View style={[styles.loading, { paddingTop: insets.top }]}><ActivityIndicator color={colors.accent} /></View>
       ) : (
@@ -45,11 +49,11 @@ export function HomeScreen() {
       {rest.map((row) => <FeedShelf key={row.id} row={row} />)}
       <LogShelf title="Recently Watched" films={watched} rated />
       {feed.trending ? <FeedShelf row={feed.trending} /> : null}
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  loading: { height: 600, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, marginBottom: space.sm },
+  loading: { height: HERO_HEIGHT, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, marginBottom: space.sm },
 });

@@ -2,14 +2,17 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedRef, useScrollOffset } from 'react-native-reanimated';
 
 import { StarRating } from '@/components/star-rating';
 import { colors, fonts, radius, space } from '@/constants/theme';
 import { formatRuntime, getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
 import type { FilmDetails } from '@/lib/types';
-import { MoreLikeThis } from '@/modules/home';
+import { MoreLikeThis, StretchyBackdrop } from '@/modules/home';
+
+const HERO_HEIGHT = 420;
 
 export default function FilmScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -32,6 +35,8 @@ export default function FilmScreen() {
 
 function FilmBody({ film }: { film: FilmDetails }) {
   const { get, update, remove } = useLog();
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
+  const scrollY = useScrollOffset(scrollRef);
   const entry = get(film.imdbID);
   const watched = entry?.status === 'watched';
   const onList = entry?.status === 'watchlist';
@@ -43,13 +48,17 @@ function FilmBody({ film }: { film: FilmDetails }) {
     onList ? remove(film.imdbID) : update(film, { status: 'watchlist', rating: null });
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: 48 }} contentInsetAdjustmentBehavior="never">
+    <Animated.ScrollView ref={scrollRef} style={styles.screen} contentContainerStyle={{ paddingBottom: 48 }}
+      contentInsetAdjustmentBehavior="never" scrollEventThrottle={16}>
       <View style={styles.hero}>
-        {film.backdrop || film.poster ? (
-          <Image source={film.backdrop ?? film.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
-        ) : null}
-        <LinearGradient colors={['rgba(11,11,13,0)', 'rgba(11,11,13,0.85)', colors.background]}
-          locations={[0.35, 0.75, 1]} style={StyleSheet.absoluteFill} />
+        <StretchyBackdrop scrollY={scrollY} height={HERO_HEIGHT}>
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface }]} />
+          {film.backdrop || film.poster ? (
+            <Image source={film.backdrop ?? film.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+          ) : null}
+          <LinearGradient colors={['rgba(11,11,13,0)', 'rgba(11,11,13,0.85)', colors.background]}
+            locations={[0.35, 0.75, 1]} style={StyleSheet.absoluteFill} />
+        </StretchyBackdrop>
         <View style={styles.heroBody}>
           <Text style={styles.title}>{film.title}</Text>
           <Text style={styles.meta}>{meta}</Text>
@@ -103,7 +112,7 @@ function FilmBody({ film }: { film: FilmDetails }) {
       </View>
 
       <MoreLikeThis imdbID={film.imdbID} />
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }
 
@@ -121,7 +130,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background, padding: space.xl },
   muted: { color: colors.textSecondary, fontSize: 15, textAlign: 'center' },
-  hero: { height: 420, justifyContent: 'flex-end', backgroundColor: colors.surface },
+  hero: { height: HERO_HEIGHT, justifyContent: 'flex-end' },
   heroBody: { paddingHorizontal: space.xl },
   title: { fontFamily: fonts.serif, fontSize: 46, lineHeight: 48, color: colors.text },
   meta: { fontSize: 14, color: '#D1D1D6', marginTop: 10 },

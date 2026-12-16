@@ -5,3 +5,4 @@
 export { HomeScreen } from './screen';
 export { HomeRowScreen } from './see-all-screen';
 export { MoreLikeThis } from './more-like-this';
+export { StretchyBackdrop } from './stretchy';
