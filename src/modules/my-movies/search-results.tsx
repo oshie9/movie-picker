@@ -3,14 +3,15 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { colors, ListGroup, ListRow, radius, size, space, type } from '@/design';
+import { colors, PressableScale, size, space, type } from '@/design';
 import { starString, useLog } from '@/lib/store';
 import type { LogEntry, SearchResult } from '@/lib/types';
 import { searchFilms } from '@/modules/search';
 
 /**
- * Forgiving film search results (logic from the Search module), shown as an iOS inset-grouped
- * list from the shared design system. Backs both the Search tab and My Movies search.
+ * Forgiving film search results (logic from the Search module). Same plain list layout as before,
+ * with the shared design system's type, colours and press spring + haptic. Backs both the Search
+ * tab and My Movies search.
  */
 export function SearchResults({ query }: { query: string }) {
   const { get } = useLog();
@@ -40,26 +41,30 @@ export function SearchResults({ query }: { query: string }) {
   else if (!results.length) body = <Message title="No films found" text="Try fewer words, or just the start of the title." />;
   else {
     body = (
-      <ListGroup style={loading ? styles.stale : undefined}>
+      <View style={[styles.rows, loading && styles.stale]}>
         {results.map((item) => {
           const logged = get(item.imdbID);
           return (
-            <ListRow
+            <PressableScale
               key={item.imdbID}
-              title={item.title}
-              subtitle={item.year || undefined}
-              leading={
-                <View style={styles.thumb}>
-                  {item.poster ? <Image source={item.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
-                </View>
-              }
-              trailing={logged ? <Text style={[type.caption, styles.tag]}>{tag(logged)}</Text> : undefined}
+              style={styles.result}
+              scale={0.98}
               onPress={() => router.push({ pathname: '/film/[id]', params: { id: item.imdbID } })}
+              accessibilityRole="button"
               accessibilityLabel={`${item.title}${item.year ? `, ${item.year}` : ''}`}
-            />
+            >
+              <View style={styles.thumb}>
+                {item.poster ? <Image source={item.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
+              </View>
+              <View style={styles.text}>
+                <Text style={type.headline} numberOfLines={2}>{item.title}</Text>
+                {item.year ? <Text style={type.footnote}>{item.year}</Text> : null}
+              </View>
+              {logged ? <Text style={[type.caption, styles.tag]}>{tag(logged)}</Text> : null}
+            </PressableScale>
           );
         })}
-      </ListGroup>
+      </View>
     );
   }
 
@@ -85,16 +90,19 @@ function Message({ title, text }: { title: string; text: string }) {
 }
 
 function tag(e: LogEntry) {
-  if (e.status === 'watchlist') return 'Watchlist';
+  if (e.status === 'watchlist') return '+ Watchlist';
   return `${starString(e.rating) || 'Watched'}${e.favorite ? ' ♥' : ''}`;
 }
 
 const styles = StyleSheet.create({
   list: { paddingHorizontal: size.gutter, paddingTop: space.md, paddingBottom: space.xl * 2 },
+  rows: { gap: space.md },
+  result: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  text: { flex: 1, gap: 2 },
   spinner: { marginTop: 48 },
   stale: { opacity: 0.6 },
   message: { alignItems: 'center', gap: space.sm, marginTop: 48, paddingHorizontal: space.xl },
   center: { textAlign: 'center' },
-  thumb: { width: 40, height: 60, borderRadius: radius.sm, backgroundColor: colors.fill, overflow: 'hidden' },
+  thumb: { width: 48, height: 72, borderRadius: 6, backgroundColor: colors.surface, overflow: 'hidden' },
   tag: { color: colors.accent },
 });
