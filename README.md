@@ -12,7 +12,18 @@ An iPhone app (built with [Expo](https://expo.dev)) for logging the films you lo
 
 Your log is saved on the phone. Accounts and syncing with friends come in a later step.
 
-## Run it on your iPhone
+## Try it on your iPhone, no computer needed
+
+Every push to `main` publishes the app to Expo Go through GitHub Actions (`.github/workflows/publish-expo-go.yml`).
+
+1. Create a free account at https://expo.dev, then make an access token at https://expo.dev/settings/access-tokens.
+2. In this repo on GitHub, go to **Settings › Secrets and variables › Actions** and add three repository secrets: `EXPO_TOKEN`, `OMDB_KEY` and `TMDB_KEY`.
+3. Go to **Actions › Publish to Expo Go › Run workflow** (or push to `main`).
+4. On your iPhone, install **Expo Go**, sign in with your Expo account, and open **movie-picker › main** under Projects.
+
+The keys stay in GitHub secrets and are never committed.
+
+## Run it from a computer
 
 You need a computer (Mac, Windows or Linux) on the same Wi-Fi as your iPhone.
 
