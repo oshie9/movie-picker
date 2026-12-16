@@ -4,11 +4,11 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, space } from '@/constants/theme';
-import { searchFilms } from '@/lib/api';
+import { searchFilms } from '@/modules/search';
 import { starString, useLog } from '@/lib/store';
 import type { LogEntry, SearchResult } from '@/lib/types';
 
-/** OMDb search used to find and log films, carried over unchanged from the old My Movies page. */
+/** Forgiving film search (from the Search module) used to find and log films. */
 export function SearchResults({ query }: { query: string }) {
   const { get } = useLog();
   const [state, setState] = useState<{ query: string; results: SearchResult[]; error: string | null }>(
@@ -24,7 +24,7 @@ export function SearchResults({ query }: { query: string }) {
       } catch (e) {
         if (!cancelled) setState({ query, results: [], error: e instanceof Error ? e.message : 'Search failed' });
       }
-    }, 350);
+    }, 250);
     return () => { cancelled = true; clearTimeout(t); };
   }, [query]);
 
