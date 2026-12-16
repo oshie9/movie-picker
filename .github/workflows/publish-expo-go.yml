@@ -1,0 +1,69 @@
+name: Publish to Expo Go
+
+# Publishes the app to EAS Update so it can be opened in Expo Go on an iPhone.
+# Needs three repository secrets (Settings > Secrets and variables > Actions):
+#   EXPO_TOKEN  access token from expo.dev/settings/access-tokens
+#   OMDB_KEY    from omdbapi.com
+#   TMDB_KEY    TMDB "API Key" from themoviedb.org/settings/api
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: publish-expo-go
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          OMDB_KEY: ${{ secrets.OMDB_KEY }}
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+        run: |
+          missing=""
+          [ -z "$EXPO_TOKEN" ] && missing="$missing EXPO_TOKEN"
+          [ -z "$OMDB_KEY" ] && missing="$missing OMDB_KEY"
+          [ -z "$TMDB_KEY" ] && missing="$missing TMDB_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Add these repository secrets first:$missing"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      - name: Link the Expo project
+        run: |
+          eas init --non-interactive --force
+          eas update:configure --platform ios --non-interactive
+          node scripts/expo-go-runtime.js
+
+      - name: Publish update
+        env:
+          EXPO_PUBLIC_OMDB_KEY: ${{ secrets.OMDB_KEY }}
+          EXPO_PUBLIC_TMDB_KEY: ${{ secrets.TMDB_KEY }}
+        run: |
+          eas update --branch main --platform ios --non-interactive \
+            --message "$(git log -1 --pretty=%s)"
+          {
+            echo "### Published to Expo Go"
+            echo
+            echo "On your iPhone, open Expo Go, sign in, tap **movie-picker** under Projects, then the **main** branch."
+          } >> "$GITHUB_STEP_SUMMARY"
