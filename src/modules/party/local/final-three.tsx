@@ -1,11 +1,10 @@
-import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { colors } from '@/constants/theme';
+import { colors, haptics } from '@/design';
 
 import type { DeckFilm } from '../swipe-deck';
 
@@ -104,7 +103,7 @@ export function FinalThree({ cards, players, selected, onSelect }: {
         return (
           <Animated.View key={c.film.key} style={[styles.card, { height: cardH, transform: [{ translateY: ys[i] }, { scale: scales[i] }] }]}>
             <Pressable style={StyleSheet.absoluteFill} disabled={on}
-              onPress={() => { Haptics.selectionAsync(); onSelect(i); }}
+              onPress={() => { haptics.select(); onSelect(i); }}
               accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`${c.film.title}, ${said}`}>
               {c.film.backdrop || c.film.poster ? (
                 <Image source={c.film.backdrop ?? c.film.poster} style={StyleSheet.absoluteFill} contentFit="cover"

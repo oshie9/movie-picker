@@ -1,5 +1,4 @@
 import { BlurView } from 'expo-blur';
-import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useState } from 'react';
@@ -10,15 +9,14 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 
-import { Button } from '@/components/button';
-import { colors, radius, space } from '@/constants/theme';
+import { Button, colors, radius, space, haptics } from '@/design';
 import { useAccount } from '@/lib/account';
 import { createParty, joinParty } from '@/lib/party';
 import { errorText } from '@/lib/supabase';
 
 import { Carousel } from './landing/carousel';
 
-const GOLD = '#E8B96A';
+const GOLD = colors.gold;
 // The tab bar floats over the page, so leave room under the last card.
 const TAB_BAR_SPACE = 80;
 
@@ -138,7 +136,7 @@ function HostJoin() {
   };
 
   const host = () => {
-    Haptics.selectionAsync();
+    haptics.select();
     ActionSheetIOS.showActionSheetWithOptions(
       {
         title: 'Host a Party',
@@ -154,7 +152,7 @@ function HostJoin() {
   };
 
   const join = async () => {
-    Haptics.selectionAsync();
+    haptics.select();
     if (!(await ensureOnline(status, saveName))) return;
     Alert.prompt('Join a Party', 'Enter the 4-letter code from the host.', [
       { text: 'Cancel', style: 'cancel' },
@@ -326,8 +324,8 @@ const styles = StyleSheet.create({
     flex: 1, height: 84, borderRadius: 28, alignItems: 'center', justifyContent: 'center', gap: 6, overflow: 'hidden',
   },
   hostAction: {
-    backgroundColor: '#F1EBE1',
-    shadowColor: '#FFC978', shadowOpacity: 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 0 },
+    backgroundColor: colors.primaryFill,
+    shadowColor: colors.warmLight, shadowOpacity: 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 0 },
   },
   joinAction: { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.18)' },
   actionText: { fontSize: 17, fontWeight: '600', color: colors.text },

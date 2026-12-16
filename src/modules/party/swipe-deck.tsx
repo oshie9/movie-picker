@@ -1,6 +1,5 @@
 import RNMaskedView from '@react-native-masked-view/masked-view';
 import { BlurView } from 'expo-blur';
-import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
@@ -19,7 +18,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
-import { colors, space } from '@/constants/theme';
+import { colors, haptics, space, spring } from '@/design';
 import { formatRuntime, getFilm } from '@/lib/api';
 
 /** A film on a swipe card. Online parties and pass-the-phone parties both map their films to this. */
@@ -56,12 +55,12 @@ type Props = {
 // The package's class typings predate React 19's; it is a normal component at runtime.
 const MaskedView = RNMaskedView as unknown as ComponentType<ViewProps & { maskElement: ReactElement }>;
 
-const GREEN = '#30D158';
-const RED = '#FF453A';
+const GREEN = colors.success;
+const RED = colors.danger;
 /** iOS system pink, the colour of a loved song or a favourite photo. */
-const PINK = '#FF375F';
+const PINK = colors.love;
 /** Warm projector light around the active card. */
-const WARM = '#FFC978';
+const WARM = colors.warmLight;
 const INFO_H = 76;
 /** How many cards are on screen: the active one, two fanned out behind it, and two waiting. */
 const LAYERS = 5;
@@ -153,10 +152,11 @@ export function SwipeDeck({ films, onChoose, allowLove }: Props) {
     const film = byKey(key);
     if (film) onChoose(film, choice);
   };
-  const tick = () => Haptics.selectionAsync();
+  const tick = () => haptics.select();
   const decide = (choice: Choice) => {
-    if (choice === 'love') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    else Haptics.impactAsync(choice === 'no' ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium);
+    if (choice === 'love') haptics.success();
+    else if (choice === 'no') haptics.press();
+    else haptics.commit();
   };
   const openInfo = (key: string) => {
     const film = byKey(key);
@@ -195,7 +195,7 @@ export function SwipeDeck({ films, onChoose, allowLove }: Props) {
     'worklet';
     if (busy.value) return;
     heart.set(withSequence(
-      withSpring(1, { damping: 9, stiffness: 260 }),
+      withSpring(1, spring.bouncy),
       withTiming(1, { duration: 200 }, (finished) => { if (finished) fling('love', 0); }),
     ));
   };
@@ -205,7 +205,7 @@ export function SwipeDeck({ films, onChoose, allowLove }: Props) {
     failOffsetY: [-24, 24],
     onBegin: () => {
       'worklet';
-      if (!busy.value) press.set(withSpring(1, { damping: 20, stiffness: 400 }));
+      if (!busy.value) press.set(withSpring(1, spring.press));
     },
     onUpdate: (e) => {
       'worklet';
@@ -225,13 +225,13 @@ export function SwipeDeck({ films, onChoose, allowLove }: Props) {
       else if (e.translationX < -threshold || e.velocityX < -900) fling('no', e.velocityX);
       else {
         armed.set(0);
-        dragX.set(withSpring(0, { damping: 17, stiffness: 210, mass: 0.9, velocity: e.velocityX }));
-        dragY.set(withSpring(0, { damping: 17, stiffness: 210 }));
+        dragX.set(withSpring(0, { ...spring.gentle, velocity: e.velocityX }));
+        dragY.set(withSpring(0, spring.gentle));
       }
     },
     onFinalize: () => {
       'worklet';
-      press.set(withSpring(0, { damping: 18, stiffness: 300 }));
+      press.set(withSpring(0, spring.press));
     },
   });
 
@@ -511,9 +511,9 @@ const styles = StyleSheet.create({
   buttons: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 34, paddingTop: 18 },
   round: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   noRound: { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.16)' },
-  yesRound: { backgroundColor: '#F4EFE6' },
+  yesRound: { backgroundColor: colors.primaryFill },
   yesGlow: {
-    position: 'absolute', top: 0, left: 0, width: 76, height: 76, borderRadius: 38, backgroundColor: '#F4EFE6',
+    position: 'absolute', top: 0, left: 0, width: 76, height: 76, borderRadius: 38, backgroundColor: colors.primaryFill,
     shadowColor: WARM, shadowOpacity: 0.9, shadowRadius: 22, shadowOffset: { width: 0, height: 0 },
   },
   pressed: { transform: [{ scale: 0.93 }] },

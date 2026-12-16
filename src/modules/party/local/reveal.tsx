@@ -9,7 +9,7 @@ import { Alert, Animated, Easing, Linking, Pressable, StyleSheet, Text, useWindo
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, Ellipse, LinearGradient as SvgGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { colors } from '@/constants/theme';
+import { colors, haptics } from '@/design';
 import { getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
 
@@ -20,7 +20,7 @@ import { imdbIdFor } from './deck';
 export type Winner = { film: DeckFilm; yes: number; love: number; players: number; fans?: string[] };
 
 const TMDB_KEY = process.env.EXPO_PUBLIC_TMDB_KEY;
-const GOLD = '#E8B96A';
+const GOLD = colors.gold;
 const GOLD_SOFT = 'rgba(232,185,106,';
 
 async function tmdbIdOf(film: DeckFilm): Promise<number | null> {
@@ -113,23 +113,23 @@ export function Reveal({ winner }: { winner: Winner }) {
       }),
       at(T.rays, () => fade(v.rays, 1200).start()),
       at(T.ring, () => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
+        haptics.tap();
         Animated.spring(v.ring, { toValue: 1, damping: 18, stiffness: 90, ...native }).start();
       }),
       at(T.pedestal, () => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        haptics.press();
         Animated.spring(v.pedestal, { toValue: 1, damping: 16, stiffness: 140, ...native }).start();
       }),
       at(T.poster, () => Animated.spring(v.poster, { toValue: 1, damping: 14, stiffness: 160, mass: 1.1, ...native }).start()),
       at(T.land, () => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+        haptics.thud();
         Animated.sequence([
           Animated.timing(v.land, { toValue: 1, duration: 140, easing: Easing.out(Easing.quad), ...native }),
           Animated.timing(v.land, { toValue: 0.55, duration: 900, easing: Easing.out(Easing.cubic), ...native }),
         ]).start();
       }),
       at(T.shine, () => {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        haptics.success();
         fade(v.rim, 700).start(() => {
           Animated.loop(Animated.sequence([
             Animated.timing(v.rim, { toValue: 0.6, duration: 2400, easing: Easing.inOut(Easing.sin), ...native }),
@@ -143,7 +143,7 @@ export function Reveal({ winner }: { winner: Winner }) {
         fade(v.consensus, 600).start();
         avatars.forEach((a, i) => {
           setTimeout(() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            haptics.press();
             Animated.spring(a, { toValue: 1, damping: 11, stiffness: 260, ...native }).start();
           }, 200 + i * 130);
         });
@@ -167,7 +167,7 @@ export function Reveal({ winner }: { winner: Winner }) {
   };
 
   const whereToWatch = async () => {
-    Haptics.selectionAsync();
+    haptics.select();
     const id = await tmdbIdOf(film);
     const url = id
       ? `https://www.themoviedb.org/movie/${id}/watch`
@@ -182,7 +182,7 @@ export function Reveal({ winner }: { winner: Winner }) {
     try {
       const details = await getFilm(imdbID);
       log.update(details, { status: 'watchlist' });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptics.success();
     } catch {
       Alert.alert('Couldn’t Add', 'Check your connection and try again.');
     } finally {
@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
   posterWrap: { position: 'absolute', top: 0 },
   rimGlow: {
     position: 'absolute', borderRadius: 18, backgroundColor: '#111',
-    shadowColor: '#FFC978', shadowOpacity: 0.85, shadowRadius: 26, shadowOffset: { width: 0, height: 0 },
+    shadowColor: colors.warmLight, shadowOpacity: 0.85, shadowRadius: 26, shadowOffset: { width: 0, height: 0 },
   },
   poster: { borderRadius: 18, overflow: 'hidden', backgroundColor: '#161616' },
   rim: { borderRadius: 18, borderWidth: 1.4, borderColor: 'rgba(255,226,180,0.85)' },
@@ -435,7 +435,7 @@ const styles = StyleSheet.create({
   },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   primary: {
-    flex: 1, height: 56, borderRadius: 28, backgroundColor: '#F4EFE6', flexDirection: 'row', gap: 8,
+    flex: 1, height: 56, borderRadius: 28, backgroundColor: colors.primaryFill, flexDirection: 'row', gap: 8,
     alignItems: 'center', justifyContent: 'center',
   },
   primaryText: { fontSize: 17, fontWeight: '600', color: '#111' },

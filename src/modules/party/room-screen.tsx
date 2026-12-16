@@ -1,14 +1,12 @@
-import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/button';
+import { Button, colors, radius, space, haptics } from '@/design';
 import { StretchyHeader, useStretchyScroll } from '@/components/stretchy-header';
 import { SwipeDeck, type DeckFilm } from './swipe-deck';
-import { colors, radius, space } from '@/constants/theme';
 import { useAccount } from '@/lib/account';
 import {
   DECK_SIZE, leaveParty, markFinished, setCountsHistory, setMode, shortlist, startParty, useLiveParty, vote,
@@ -215,7 +213,7 @@ function Playing({ state, me }: { state: PartyState; me: string }) {
 
   const winner = party.winner_imdb_id ? films.find((f) => f.imdb_id === party.winner_imdb_id) : undefined;
   useEffect(() => {
-    if (winner) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (winner) haptics.success();
   }, [winner]);
 
   if (winner) return <Winner film={winner} count={members.length} />;
@@ -359,7 +357,7 @@ const styles = StyleSheet.create({
   avatarText: { color: colors.accent, fontWeight: '800', fontSize: 16 },
   memberName: { fontSize: 16, fontWeight: '600', color: colors.text },
   memberSub: { fontSize: 13, color: colors.textSecondary, marginTop: 1 },
-  danger: { color: '#FF453A', fontSize: 15, fontWeight: '600' },
+  danger: { color: colors.danger, fontSize: 15, fontWeight: '600' },
   bigTitle: { fontSize: 32, lineHeight: 38, fontWeight: '700', letterSpacing: -0.5, color: colors.text },
   progressRow: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, marginBottom: space.md },
   progressText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, flexShrink: 1 },

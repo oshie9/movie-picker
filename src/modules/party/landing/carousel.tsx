@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -11,12 +10,13 @@ import Animated, {
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { colors, haptics } from '@/design';
 import { useLog } from '@/lib/store';
 
 export type CarouselFilm = { key: string; poster: string; imdbID?: string };
 
 const TMDB_KEY = process.env.EXPO_PUBLIC_TMDB_KEY;
-const GOLD = '#E8B96A';
+const GOLD = colors.gold;
 const MIN_FILMS = 7;
 
 /** Posters for the carousel: your watchlist first, then your favourites, topped up with what's trending. */
@@ -78,7 +78,7 @@ export function Carousel({ width, films: given }: { width: number; films?: Carou
   }, [n, pos]);
 
   const touched = () => { lastTouch.current = Date.now(); };
-  const tick = () => Haptics.selectionAsync();
+  const tick = () => haptics.select();
   const open = (index: number) => {
     const film = films[((index % n) + n) % n];
     if (film?.imdbID) router.push({ pathname: '/film/[id]', params: { id: film.imdbID } });
@@ -195,8 +195,8 @@ const styles = StyleSheet.create({
   card: { position: 'absolute', top: 0 },
   glow: {
     position: 'absolute', borderRadius: 18, backgroundColor: '#111',
-    shadowColor: '#FFC978', shadowOpacity: 0.8, shadowRadius: 22, shadowOffset: { width: 0, height: 0 },
+    shadowColor: colors.warmLight, shadowOpacity: 0.8, shadowRadius: 22, shadowOffset: { width: 0, height: 0 },
   },
   face: { borderRadius: 18, overflow: 'hidden', backgroundColor: '#161616' },
-  rim: { borderRadius: 18, borderWidth: 1.3, borderColor: 'rgba(255,226,180,0.8)' },
+  rim: { borderRadius: 18, borderWidth: 1.3, borderColor: colors.rim },
 });
