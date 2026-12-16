@@ -13,7 +13,10 @@ Owns the **Party** tab and the pages it opens:
   said yes to, loved ones first; otherwise the closest films, plus "Decide for us".
   The deck (`local/deck.ts`): up to 40% your watchlist, up to 40% TMDB recommendations for your
   top-rated films, the rest well-rated films in the chosen genres. Each player gets their own shuffle.
-- `swipe-deck.tsx`: the shared swipe card stack used by both party kinds.
+- `swipe-deck.tsx`: the shared swipe card stack used by both party kinds. Apple TV layout: a clean
+  2:3 poster, with reason, title, details and an optional two-line plot under it; the info button opens
+  the full details in a sheet. Each card owns its own position value and the top two posters render as
+  one keyed list, so a picked card never flashes back and the next poster never reloads.
 - `room-screen.tsx`: the online party (`/room/[id]`): lobby, swiping, match, shortlist.
 
 Route files in `src/app/` only re-export these screens.
