@@ -13,38 +13,76 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { colors, haptics } from '@/design';
 import { useLog } from '@/lib/store';
 
-export type CarouselFilm = { key: string; poster: string; imdbID?: string };
+export type CarouselFilm = { key: string; poster: string; imdbID?: string; tmdbId?: number };
 
 const TMDB_KEY = process.env.EXPO_PUBLIC_TMDB_KEY;
 const GOLD = colors.gold;
-const MIN_FILMS = 7;
 
-/** Posters for the carousel: your watchlist first, then your favourites, topped up with what's trending. */
+const shuffle = <T,>(list: T[]) => {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
+async function imdbIdOf(tmdbId: number): Promise<string | null> {
+  if (!TMDB_KEY) return null;
+  try {
+    const res = await fetch(`https://api.themoviedb.org/3/movie/${tmdbId}/external_ids?api_key=${TMDB_KEY}`);
+    return ((await res.json()) as { imdb_id?: string | null }).imdb_id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Posters for the carousel: a fresh, random pick of what's popular this week (TMDB trending) plus
+ * one or two from your watchlist, different every time the Party tab opens. Your own films fill in if TMDB can't be reached.
+ */
 function useCarouselFilms(): CarouselFilm[] {
   const { entries } = useLog();
-  const mine = [...entries]
-    .filter((e) => e.poster)
-    .sort((a, b) => Number(b.status === 'watchlist') - Number(a.status === 'watchlist') || (b.rating ?? 0) - (a.rating ?? 0))
-    .slice(0, 9)
-    .map((e) => ({ key: e.imdbID, poster: e.poster as string, imdbID: e.imdbID }));
-  const [trending, setTrending] = useState<CarouselFilm[]>([]);
-  const needMore = mine.length < MIN_FILMS;
+  const [trending, setTrending] = useState<CarouselFilm[] | null>(null);
 
   useEffect(() => {
-    if (!needMore || !TMDB_KEY) return;
+    if (!TMDB_KEY) return;
     let alive = true;
-    fetch(`https://api.themoviedb.org/3/trending/movie/week?api_key=${TMDB_KEY}`)
+    // A random page of this week's trending films, so the set itself changes too, not just the order.
+    const page = 1 + Math.floor(Math.random() * 3);
+    fetch(`https://api.themoviedb.org/3/trending/movie/week?page=${page}&api_key=${TMDB_KEY}`)
       .then((r) => r.json())
-      .then((d: { results?: { id: number; poster_path: string | null }[] }) => {
+      .then((d: { results?: { id: number; poster_path: string | null; external_ids?: unknown }[] }) => {
         if (!alive) return;
-        setTrending((d.results ?? []).filter((m) => m.poster_path).slice(0, 10)
-          .map((m) => ({ key: `tmdb:${m.id}`, poster: `https://image.tmdb.org/t/p/w500${m.poster_path}` })));
+        const films = (d.results ?? []).filter((m) => m.poster_path)
+          .map((m) => ({ key: `tmdb:${m.id}`, tmdbId: m.id, poster: `https://image.tmdb.org/t/p/w500${m.poster_path}` }));
+        setTrending(shuffle(films).slice(0, 9));
       })
       .catch(() => {});
     return () => { alive = false; };
-  }, [needMore]);
+  }, []);
 
-  return needMore ? [...mine, ...trending].slice(0, MIN_FILMS + 2) : mine;
+  const [fallbackOrder] = useState(() => Math.random());
+  const mine = entries
+    .filter((e) => e.poster)
+    .map((e) => ({ key: e.imdbID, poster: e.poster as string, imdbID: e.imdbID, watchlist: e.status === 'watchlist' }));
+  if (trending?.length) {
+    // One or two from your watchlist, slipped in among the popular films.
+    const picks = mine.filter((f) => f.watchlist)
+      .map((f, i) => ({ f, k: Math.sin((i + 1) * 7919 * fallbackOrder) }))
+      .sort((x, y) => x.k - y.k)
+      .slice(0, 2)
+      .map((x) => x.f);
+    const out = trending.filter((t) => !picks.some((p) => p.key === t.key)).slice(0, 9 - picks.length);
+    picks.forEach((f, i) => out.splice(Math.min(out.length, 1 + i * 4), 0, f));
+    return out;
+  }
+  // A stable shuffle of your own films for this visit.
+  return mine
+    .map((f, i) => ({ f, k: Math.sin((i + 1) * 9301 * fallbackOrder) }))
+    .sort((x, y) => x.k - y.k)
+    .slice(0, 9)
+    .map((x) => x.f);
 }
 
 /**
@@ -79,9 +117,12 @@ export function Carousel({ width, films: given }: { width: number; films?: Carou
 
   const touched = () => { lastTouch.current = Date.now(); };
   const tick = () => haptics.select();
-  const open = (index: number) => {
+  const open = async (index: number) => {
     const film = films[((index % n) + n) % n];
-    if (film?.imdbID) router.push({ pathname: '/film/[id]', params: { id: film.imdbID } });
+    if (!film) return;
+    haptics.tap();
+    const id = film.imdbID ?? (film.tmdbId ? await imdbIdOf(film.tmdbId) : null);
+    if (id) router.push({ pathname: '/film/[id]', params: { id } });
   };
 
   useAnimatedReaction(() => Math.round(pos.value), (now, before) => {

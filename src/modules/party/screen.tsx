@@ -9,7 +9,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 
-import { Button, colors, radius, space, haptics } from '@/design';
+import { Button, colors, haptics, radius, size, space, type } from '@/design';
 import { useAccount } from '@/lib/account';
 import { createParty, joinParty } from '@/lib/party';
 import { errorText } from '@/lib/supabase';
@@ -34,7 +34,7 @@ export function PartyScreen() {
         contentInsetAdjustmentBehavior="never"
         keyboardShouldPersistTaps="handled">
         <Spotlight width={width} />
-        <View style={{ paddingTop: insets.top + 18 }}>
+        <View style={{ paddingTop: insets.top + 12 }}>
           <Hero />
           <View style={{ marginTop: 26 }}>
             <Carousel width={width} />
@@ -83,9 +83,8 @@ function Spotlight({ width }: { width: number }) {
 function Hero() {
   return (
     <View style={styles.hero}>
-      <SymbolView name="person.3" size={40} weight="light" tintColor={GOLD} />
       <Text style={styles.title} accessibilityRole="header">Party</Text>
-      <Text style={styles.subtitle}>FIND YOUR NEXT MOVIE TOGETHER.</Text>
+      <Text style={styles.subtitle}>Find your next movie together.</Text>
     </View>
   );
 }
@@ -315,9 +314,10 @@ function Hub() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#050505' },
   spot: { position: 'absolute', left: 0 },
-  hero: { alignItems: 'center', gap: 6 },
-  title: { fontSize: 64, lineHeight: 72, fontWeight: '700', letterSpacing: -1.6, color: '#F7F3EC', marginTop: 4 },
-  subtitle: { fontSize: 12, fontWeight: '500', letterSpacing: 3.4, color: 'rgba(235,235,245,0.7)' },
+  // Same place and size as the My Movies title, so every tab opens the same way.
+  hero: { paddingHorizontal: size.gutter, gap: 2 },
+  title: type.largeTitle,
+  subtitle: type.subheadline,
   body: { paddingHorizontal: space.xl },
   actions: { flexDirection: 'row', gap: 12, marginTop: 22 },
   action: {
