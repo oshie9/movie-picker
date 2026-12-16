@@ -80,12 +80,12 @@ export function PartyScreen() {
 function LocalPartyCard() {
   return (
     <View style={[styles.card, styles.partyCard]}>
-      <Text style={styles.eyebrow}>TONIGHT · ONE PHONE</Text>
+      <Text style={styles.eyebrow}>ONE IPHONE</Text>
       <Text style={styles.partyTitle}>Pass the phone</Text>
       <Text style={styles.cardText}>
-        Everyone takes a turn swiping the same films. Right is yes, left is no. Films you all say yes to are your matches.
+        Take turns swiping through the same films. Anything everyone says yes to becomes a match.
       </Text>
-      <Button title="Start" onPress={() => router.push('/pass-the-phone')} />
+      <Button title="Get Started" onPress={() => router.push('/pass-the-phone')} />
     </View>
   );
 }
