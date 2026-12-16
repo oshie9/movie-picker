@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -28,40 +28,41 @@ export const PosterCard = memo(function PosterCard({ entry, averageRating, setti
   const shadow = settings.showFade ? null : styles.shadow;
 
   return (
-    <Link href={{ pathname: '/film/[id]', params: { id: entry.imdbID } }} asChild>
-      <PressableScale
-        style={[styles.card, { width, height: Math.round(width * 1.5) }]}
-        accessibilityRole="button"
-        accessibilityLabel={label(entry, averageRating)}
-      >
-        {entry.poster ? (
-          <Image source={entry.poster} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" transition={200} recyclingKey={entry.imdbID} />
-        ) : (
-          <Text style={styles.fallback} numberOfLines={4}>{entry.title}</Text>
-        )}
+    // No <Link asChild> here: it flattens the child's style in a way that dropped the size and left
+    // every poster 0pt tall (empty page). Navigating in onPress keeps the style untouched.
+    <PressableScale
+      onPress={() => router.push({ pathname: '/film/[id]', params: { id: entry.imdbID } })}
+      style={[styles.card, { width, height: Math.round(width * 1.5) }]}
+      accessibilityRole="button"
+      accessibilityLabel={label(entry, averageRating)}
+    >
+      {entry.poster ? (
+        <Image source={entry.poster} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" transition={200} recyclingKey={entry.imdbID} />
+      ) : (
+        <Text style={styles.fallback} numberOfLines={4}>{entry.title}</Text>
+      )}
 
-        {info && entry.poster ? (
-          <>
-            {settings.showFade ? (
-              <LinearGradient colors={FADE} locations={FADE_STOPS} style={styles.fade} pointerEvents="none" />
+      {info && entry.poster ? (
+        <>
+          {settings.showFade ? (
+            <LinearGradient colors={FADE} locations={FADE_STOPS} style={styles.fade} pointerEvents="none" />
+          ) : null}
+          <View style={styles.text} pointerEvents="none">
+            {settings.showTitle ? (
+              <Text style={[styles.title, shadow]} numberOfLines={2}>{entry.title}</Text>
             ) : null}
-            <View style={styles.text} pointerEvents="none">
-              {settings.showTitle ? (
-                <Text style={[styles.title, shadow]} numberOfLines={2}>{entry.title}</Text>
-              ) : null}
-              {year || avg ? (
-                <Text style={[styles.meta, shadow]} numberOfLines={1}>
-                  {year}
-                  {year && avg ? '  ' : ''}
-                  {avg ? `★ ${avg}` : ''}
-                </Text>
-              ) : null}
-              {yours ? <Text style={[styles.yours, shadow]} numberOfLines={1}>{yours}</Text> : null}
-            </View>
-          </>
-        ) : null}
-      </PressableScale>
-    </Link>
+            {year || avg ? (
+              <Text style={[styles.meta, shadow]} numberOfLines={1}>
+                {year}
+                {year && avg ? '  ' : ''}
+                {avg ? `★ ${avg}` : ''}
+              </Text>
+            ) : null}
+            {yours ? <Text style={[styles.yours, shadow]} numberOfLines={1}>{yours}</Text> : null}
+          </View>
+        </>
+      ) : null}
+    </PressableScale>
   );
 });
 
