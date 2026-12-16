@@ -14,7 +14,7 @@ import { GENRES } from './deck';
 import type { LocalSettings } from './settings';
 
 const MAX_PLAYERS = 8;
-const STEPS = 4;
+const STEPS = 5;
 
 type Props = {
   settings: LocalSettings;
@@ -24,7 +24,7 @@ type Props = {
 
 /**
  * Pass-the-phone setup, one question per screen like setting up a new iPhone:
- * who's watching, how many films, genres, then a few last options.
+ * who's watching, how many films, genres, how much time you have, then a few last options.
  */
 export function SetupFlow({ settings, update, onStart }: Props) {
   const insets = useSafeAreaInsets();
@@ -56,6 +56,8 @@ export function SetupFlow({ settings, update, onStart }: Props) {
     page = <GenresStep settings={settings} update={update} />;
     if (!settings.genres.length) primary = 'Show Me Everything';
     else secondary = { title: 'Clear Selection', onPress: () => update({ genres: [] }) };
+  } else if (step === 3) {
+    page = <TimeStep settings={settings} update={update} />;
   } else {
     page = <OptionsStep settings={settings} update={update} />;
     primary = 'Start Swiping';
@@ -223,10 +225,42 @@ function GenresStep({ settings, update }: StepProps) {
   );
 }
 
+const TIME_CHOICES: { minutes: number | null; title: string; detail: string }[] = [
+  { minutes: null, title: 'Any Length', detail: 'Short films to epics.' },
+  { minutes: 150, title: 'Up to 2½ Hours', detail: 'Most films fit.' },
+  { minutes: 120, title: 'Up to 2 Hours', detail: 'A comfortable evening.' },
+  { minutes: 100, title: 'Up to 1 Hour 40 Minutes', detail: 'Done before it gets late.' },
+];
+
+function TimeStep({ settings, update }: StepProps) {
+  return (
+    <>
+      <Header symbol="clock.fill" title="How much time do you have?" subtitle="Longer films will be left out." />
+      <View style={styles.group}>
+        {TIME_CHOICES.map((c, i) => {
+          const on = settings.maxMinutes === c.minutes;
+          return (
+            <Pressable key={c.title} onPress={() => { Haptics.selectionAsync(); update({ maxMinutes: c.minutes }); }}
+              style={[styles.row, styles.optionRow, i > 0 && styles.rowBorder]}
+              accessibilityRole="radio" accessibilityState={{ selected: on }}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.optionTitle}>{c.title}</Text>
+                <Text style={styles.optionDetail}>{c.detail}</Text>
+              </View>
+              {on ? <SymbolView name="checkmark" size={17} weight="semibold" tintColor={colors.accent} /> : null}
+            </Pressable>
+          );
+        })}
+      </View>
+    </>
+  );
+}
+
 function OptionsStep({ settings, update }: StepProps) {
   const rows: { key: keyof LocalSettings; title: string; detail: string }[] = [
+    { key: 'wildcard', title: 'Add a Wildcard', detail: 'One hidden gem you might not pick yourselves.' },
     { key: 'includeRewatches', title: 'Include Rewatches', detail: 'Films you’ve already seen can appear.' },
-    { key: 'loveSwipe', title: 'Swipe Up to Love', detail: 'Mark the films you’d really love to see. They rank higher.' },
+    { key: 'loveSwipe', title: 'Double-Tap to Love', detail: 'Mark the films you’d really love to see. They rank higher.' },
     { key: 'showPlot', title: 'Show Plot', detail: 'A short summary on each film.' },
     { key: 'shuffleEach', title: 'Shuffle for Each Person', detail: 'Everyone sees the films in a different order.' },
   ];
