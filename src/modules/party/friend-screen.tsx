@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, Animated, Pressable, StyleSheet, Text, useWin
 
 import { PosterTile } from '@/components/poster-tile';
 import { StretchyHeader, useStretchyScroll } from '@/components/stretchy-header';
-import { colors, fonts, radius, space } from '@/constants/theme';
+import { colors, radius, space } from '@/constants/theme';
 import { useAccount } from '@/lib/account';
 import type { LogRow } from '@/lib/social-types';
 import { starString } from '@/lib/store';
@@ -112,7 +112,7 @@ export function FriendScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   muted: { color: colors.textSecondary, fontSize: 15, textAlign: 'center', marginTop: 40, paddingHorizontal: space.xl },
-  name: { fontFamily: fonts.serif, fontSize: 40, lineHeight: 44, color: colors.text },
+  name: { fontSize: 36, lineHeight: 42, fontWeight: '800', letterSpacing: -0.6, color: colors.text },
   subtitle: { fontSize: 15, color: '#D1D1D6', marginTop: 2 },
   filters: { flexDirection: 'row', gap: space.sm, marginTop: space.md, marginBottom: space.xs, paddingHorizontal: space.xl },
   chip: { paddingHorizontal: 14, height: 34, borderRadius: radius.pill, backgroundColor: colors.surface, justifyContent: 'center' },

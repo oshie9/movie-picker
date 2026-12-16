@@ -5,7 +5,7 @@ import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { colors, fonts } from '@/constants/theme';
+import { colors } from '@/constants/theme';
 
 import type { DeckFilm } from '../swipe-deck';
 
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.18)',
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 56, paddingHorizontal: 18 },
-  title: { flex: 1, fontFamily: fonts.serif, fontSize: 26, color: '#fff' },
+  title: { flex: 1, fontSize: 22, fontWeight: '700', letterSpacing: -0.3, color: '#fff' },
   love: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   loveText: { fontSize: 13, fontWeight: '600', color: '#fff' },
   foot: { position: 'absolute', left: 18, right: 18, bottom: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },

@@ -8,7 +8,7 @@ import { ActivityIndicator, Alert, Animated, Easing, Pressable, ScrollView, Styl
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { colors, fonts, space } from '@/constants/theme';
+import { colors, space } from '@/constants/theme';
 import { useLog } from '@/lib/store';
 
 import { SwipeDeck, type Choice, type DeckFilm } from '../swipe-deck';
@@ -421,7 +421,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)',
   },
   close: { position: 'absolute', left: space.lg },
-  h1: { fontFamily: fonts.serif, fontSize: 38, lineHeight: 42, color: colors.text },
+  h1: { fontSize: 34, lineHeight: 40, fontWeight: '800', letterSpacing: -0.6, color: colors.text },
   lead: { fontSize: 15, lineHeight: 22, color: colors.textSecondary, marginTop: space.sm },
   swipeTop: { height: 74, justifyContent: 'center' },
   swipeTitle: { alignItems: 'center', gap: 2, paddingHorizontal: 56 },

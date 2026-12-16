@@ -19,7 +19,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
-import { colors, fonts, space } from '@/constants/theme';
+import { colors, space } from '@/constants/theme';
 import { formatRuntime, getFilm } from '@/lib/api';
 
 /** A film on a swipe card. Online parties and pass-the-phone parties both map their films to this. */
@@ -499,7 +499,7 @@ const styles = StyleSheet.create({
   plate: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, gap: 5, marginTop: -6 },
   wildRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   wild: { fontSize: 10, fontWeight: '700', letterSpacing: 1.2, color: colors.accent },
-  title: { fontFamily: fonts.serif, fontSize: 21, letterSpacing: 3.5, color: '#F2EEE8', textAlign: 'center' },
+  title: { fontSize: 19, fontWeight: '600', letterSpacing: 4, color: '#F2EEE8', textAlign: 'center' },
   meta: { fontSize: 13, color: 'rgba(235,235,245,0.6)', letterSpacing: 0.2 },
   badge: { position: 'absolute', top: 16 },
   badgeLeft: { left: 16 },

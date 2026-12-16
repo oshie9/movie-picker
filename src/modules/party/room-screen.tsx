@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { StretchyHeader, useStretchyScroll } from '@/components/stretchy-header';
 import { SwipeDeck, type DeckFilm } from './swipe-deck';
-import { colors, fonts, radius, space } from '@/constants/theme';
+import { colors, radius, space } from '@/constants/theme';
 import { useAccount } from '@/lib/account';
 import {
   DECK_SIZE, leaveParty, markFinished, setCountsHistory, setMode, shortlist, startParty, useLiveParty, vote,
@@ -360,10 +360,10 @@ const styles = StyleSheet.create({
   memberName: { fontSize: 16, fontWeight: '600', color: colors.text },
   memberSub: { fontSize: 13, color: colors.textSecondary, marginTop: 1 },
   danger: { color: '#FF453A', fontSize: 15, fontWeight: '600' },
-  bigTitle: { fontFamily: fonts.serif, fontSize: 34, lineHeight: 38, color: colors.text },
+  bigTitle: { fontSize: 32, lineHeight: 38, fontWeight: '700', letterSpacing: -0.5, color: colors.text },
   progressRow: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, marginBottom: space.md },
   progressText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, flexShrink: 1 },
-  winnerTitle: { fontFamily: fonts.serif, fontSize: 44, lineHeight: 47, color: colors.text },
+  winnerTitle: { fontSize: 40, lineHeight: 46, fontWeight: '800', letterSpacing: -0.8, color: colors.text },
   winnerMeta: { fontSize: 14, color: '#D1D1D6' },
   rankRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
   rank: { width: 22, fontSize: 18, fontWeight: '800', color: colors.accent, textAlign: 'center' },

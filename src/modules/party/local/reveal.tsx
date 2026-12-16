@@ -9,7 +9,7 @@ import { Alert, Animated, Easing, Linking, Pressable, StyleSheet, Text, useWindo
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, Ellipse, LinearGradient as SvgGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { colors, fonts } from '@/constants/theme';
+import { colors } from '@/constants/theme';
 import { getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
 
@@ -415,7 +415,7 @@ const styles = StyleSheet.create({
   shine: { position: 'absolute', top: '-30%', left: '25%' },
   logoBox: { position: 'absolute', left: 14, right: 14, bottom: 16, height: 64, alignItems: 'center', justifyContent: 'flex-end' },
   logo: { width: '90%', height: 60 },
-  posterTitle: { fontFamily: fonts.serif, fontSize: 24, letterSpacing: 4, color: '#F5F0E6', textAlign: 'center' },
+  posterTitle: { fontSize: 22, fontWeight: '600', letterSpacing: 5, color: '#F5F0E6', textAlign: 'center' },
   touchdown: { position: 'absolute', height: 8, borderRadius: 4 },
   bottom: { flex: 1, justifyContent: 'flex-end', paddingHorizontal: 20, gap: 18 },
   consensus: {

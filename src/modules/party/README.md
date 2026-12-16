@@ -2,7 +2,9 @@
 
 Owns the **Party** tab and the pages it opens:
 
-- `screen.tsx`: Party tab. Name sign-up, friend code, add friends, start or join a party.
+- `screen.tsx`: Party tab landing: spotlight, "Party" (SF Pro), poster carousel on a ring of light
+  (`landing/carousel.tsx`, spin it or tap the centre poster), Host Party (sheet: One iPhone or Everyone's Phones),
+  Join Party (4-letter code), How it works, then friends once the online account is ready.
 - `friend-screen.tsx`: a friend's watched films, watchlist and favourites (`/friend/[id]`).
 - `local/`: **Pass the phone** (`/pass-the-phone`), works with no account. Each piece is its own file
   and can be removed on its own (swap in a plain view where it was used):
