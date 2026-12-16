@@ -261,7 +261,6 @@ function OptionsStep({ settings, update }: StepProps) {
     { key: 'wildcard', title: 'Add a Wildcard', detail: 'One hidden gem you might not pick yourselves.' },
     { key: 'includeRewatches', title: 'Include Rewatches', detail: 'Films you’ve already seen can appear.' },
     { key: 'loveSwipe', title: 'Double-Tap to Love', detail: 'Mark the films you’d really love to see. They rank higher.' },
-    { key: 'showPlot', title: 'Show Plot', detail: 'A short summary on each film.' },
     { key: 'shuffleEach', title: 'Shuffle for Each Person', detail: 'Everyone sees the films in a different order.' },
   ];
   return (

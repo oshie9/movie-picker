@@ -41,7 +41,7 @@ type Props = {
   onChoose: (film: DeckFilm, choice: Choice) => void;
   /** Double-tap the poster for "love it". */
   allowLove?: boolean;
-  /** A two-line plot under the title. On by default. The full plot is always one tap away. */
+  /** A two-line plot under the title. Off by default: the poster speaks first, the plot is one tap away. */
   showPlot?: boolean;
 };
 
@@ -52,7 +52,7 @@ const GREEN = '#30D158';
 const RED = '#FF453A';
 /** iOS system pink, the colour of a loved song or a favourite photo. */
 const PINK = '#FF375F';
-const INFO_HEIGHT = 96;
+const INFO_HEIGHT = 80;
 const PLOT_HEIGHT = 40;
 
 /**
@@ -94,7 +94,7 @@ function usePlot(film: DeckFilm | undefined) {
   return loglines.get(film.imdbID) ?? (fetched?.id === film.imdbID ? fetched.text : null);
 }
 
-export function SwipeDeck({ films, onChoose, allowLove, showPlot = true }: Props) {
+export function SwipeDeck({ films, onChoose, allowLove, showPlot = false }: Props) {
   const { width: screenWidth } = useWindowDimensions();
   const [box, setBox] = useState({ width: 0, height: 0 });
   const [heart] = useState(() => new Animated.Value(0));
@@ -247,7 +247,6 @@ export function SwipeDeck({ films, onChoose, allowLove, showPlot = true }: Props
         <GlassButton symbol="xmark" color={colors.text} label={`No to ${top.title}`} onPress={() => fling('no')} />
         <GlassButton symbol="heart.fill" color={PINK} label={`Yes to ${top.title}`} onPress={() => fling('yes')} />
       </View>
-      {allowLove ? <Text style={styles.tip}>Double-tap a poster to love it.</Text> : null}
 
       <DetailsSheet film={infoOpen ? top : null} plot={plot} onClose={() => setInfoOpen(false)} />
     </View>
@@ -261,7 +260,7 @@ function Info({ film, plot, onMore }: { film: DeckFilm; plot: string | null; onM
     Animated.timing(fade, { toValue: 1, duration: 220, useNativeDriver: true }).start();
   }, [fade]);
 
-  const meta = [film.year, film.genres.slice(0, 2).join(', '), runtimeText(film.runtimeMinutes)].filter(Boolean).join(' · ');
+  const meta = [film.year, film.genres[0], runtimeText(film.runtimeMinutes)].filter(Boolean).join(' · ');
   return (
     <Animated.View style={{ opacity: fade, alignItems: 'center' }}>
       {film.wildcard ? (
@@ -269,8 +268,6 @@ function Info({ film, plot, onMore }: { film: DeckFilm; plot: string | null; onM
           <SymbolView name="sparkles" size={12} tintColor={colors.accent} />
           <Text style={[styles.eyebrow, { color: colors.accent }]}>WILDCARD</Text>
         </View>
-      ) : film.reason ? (
-        <Text style={styles.eyebrow} numberOfLines={1}>{film.reason.toUpperCase()}</Text>
       ) : null}
       <Pressable onPress={onMore} style={styles.titleRow} accessibilityRole="button" accessibilityHint="Shows the plot and details">
         <Text style={styles.title} numberOfLines={1}>{film.title}</Text>
@@ -380,12 +377,11 @@ const styles = StyleSheet.create({
   badgeLeft: { left: 18 },
   badgeRight: { right: 18 },
   heart: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  buttons: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 44, paddingTop: space.md, paddingBottom: space.sm },
+  buttons: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 44, paddingTop: space.sm, paddingBottom: space.md },
   round: {
     width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.18)',
   },
-  tip: { textAlign: 'center', fontSize: 13, color: colors.textTertiary, paddingBottom: space.sm },
   sheet: { flex: 1, backgroundColor: '#1C1C1E' },
   sheetArt: { height: 260 },
   sheetBody: { paddingHorizontal: space.xl, gap: 6, marginTop: -24 },
