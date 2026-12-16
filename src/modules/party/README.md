@@ -15,11 +15,12 @@ Owns the **Party** tab and the pages it opens:
   - `deck.ts`: up to 40% watchlist, up to 40% TMDB recommendations for top-rated films, the rest
     well-rated films in the chosen genres, plus an optional wildcard. Each player gets their own shuffle.
   - `match-pill.tsx`: a quiet "It's a match" capsule with a soft haptic when a later player agrees.
-  - `final-three.tsx`: the top three films as Apple Wallet passes; the chosen pass's artwork, blurred,
-    tints the whole page. "Choose for Us" spins through them and lands (loved films get extra chances).
+  - `final-three.tsx`: every film everyone said yes to (or the closest three) as Apple Wallet passes;
+    the chosen pass's artwork, blurred, tints the page. "Choose for Us" spins through and lands.
   - `hold-button.tsx`: press and hold to lock in; a ring fills with faster, firmer haptic ticks.
-  - `reveal.tsx`: fade to black, poster springs up with a thud, blooms into the drifting backdrop,
-    TMDB title logo, edge glow in the film's colours, then "Enjoy the show."
+  - `reveal.tsx`: the winner on a pedestal, like an Apple TV Top Chart No. 1: spotlight, a giant "1",
+    the poster rises onto a lit stage with a reflection and lands with a thud, a gloss sweeps across,
+    then laurels "No. 1 Tonight", the title logo and how everyone voted.
 - `swipe-deck.tsx`: the shared swipe card stack used by both party kinds. Apple TV layout: a clean
   2:3 poster with only the title and one line of details under it; the info button opens the plot and
   details in a sheet. Each card owns its own position value and the top two posters render as one keyed
