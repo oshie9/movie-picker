@@ -71,6 +71,7 @@ export async function getFilm(imdbID: string): Promise<FilmDetails> {
     runtimeMinutes: Number.isFinite(runtime) ? runtime : null,
     genres: list(d.Genre),
     director: clean(d.Director),
+    countries: list(d.Country),
     writer: clean(d.Writer),
     actors: list(d.Actors),
     logline: clean(d.Plot),

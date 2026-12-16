@@ -6,9 +6,9 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedRef, useScrollOffset } from 'react-native-reanimated';
 
 import { StarRating } from '@/components/star-rating';
-import { Button, colors, IconButton, radius, space, type } from '@/design';
+import { Button, colors, IconButton, PressableScale, radius, space, type } from '@/design';
 import { formatRuntime, getFilm } from '@/lib/api';
-import { useLog } from '@/lib/store';
+import { useLog, viewingsOf } from '@/lib/store';
 import type { FilmDetails } from '@/lib/types';
 import { MoreLikeThis, StretchyBackdrop, TitleArt } from '@/modules/home';
 
@@ -33,8 +33,21 @@ export default function FilmScreen() {
   return <FilmBody film={film} />;
 }
 
+/** "Watched twice · Watched Again": logs a dated rewatch so Profile counts every viewing. */
+function Rewatch({ count, onPress }: { count: number; onPress: () => void }) {
+  const times = count <= 1 ? 'Watched once' : count === 2 ? 'Watched twice' : `Watched ${count} times`;
+  return (
+    <View style={styles.rewatch}>
+      <Text style={type.footnote}>{times}</Text>
+      <PressableScale haptic="success" onPress={onPress} hitSlop={10} accessibilityRole="button" accessibilityLabel="Log a rewatch today">
+        <Text style={[type.footnote, { color: colors.accent, fontWeight: '600' }]}>Watched Again Today</Text>
+      </PressableScale>
+    </View>
+  );
+}
+
 function FilmBody({ film }: { film: FilmDetails }) {
-  const { get, update, remove } = useLog();
+  const { get, update, remove, addViewing } = useLog();
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const scrollY = useScrollOffset(scrollRef);
   const entry = get(film.imdbID);
@@ -88,6 +101,7 @@ function FilmBody({ film }: { film: FilmDetails }) {
             tint={entry?.favorite ? colors.love : colors.text} selected={!!entry?.favorite}
             accessibilityLabel="Favorite" onPress={() => update(film, { favorite: !entry?.favorite })} />
         </View>
+        {entry && watched ? <Rewatch count={viewingsOf(entry).length} onPress={() => addViewing(film)} /> : null}
 
         <View style={styles.card}>
           <View style={styles.cardHeader}>
@@ -124,6 +138,7 @@ function Fact({ value, label }: { value: string | null; label: string }) {
 }
 
 const styles = StyleSheet.create({
+  rewatch: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingHorizontal: 4 },
   screen: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background, padding: space.xl },
   muted: { ...type.subheadline, textAlign: 'center' },
