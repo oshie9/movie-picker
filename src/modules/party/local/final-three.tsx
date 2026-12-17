@@ -4,7 +4,7 @@ import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { colors, haptics } from '@/design';
+import { colors, haptics, imageCache } from '@/design';
 
 import type { DeckFilm } from '../swipe-deck';
 
@@ -34,7 +34,7 @@ export function FinalThreeBackground({ cards, selected }: { cards: FinalCard[]; 
         const src = small(c.film.backdrop ?? c.film.poster);
         return src ? (
           <Animated.View key={c.film.key} style={[StyleSheet.absoluteFill, { opacity: fades[i] }]}>
-            <Image source={src} style={[StyleSheet.absoluteFill, { transform: [{ scale: 1.3 }] }]} contentFit="cover" blurRadius={40} />
+            <Image cachePolicy={imageCache} source={src} style={[StyleSheet.absoluteFill, { transform: [{ scale: 1.3 }] }]} contentFit="cover" blurRadius={40} />
           </Animated.View>
         ) : null;
       })}
@@ -106,7 +106,7 @@ export function FinalThree({ cards, players, selected, onSelect }: {
               onPress={() => { haptics.select(); onSelect(i); }}
               accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`${c.film.title}, ${said}`}>
               {c.film.backdrop || c.film.poster ? (
-                <Image source={c.film.backdrop ?? c.film.poster} style={StyleSheet.absoluteFill} contentFit="cover"
+                <Image cachePolicy={imageCache} source={c.film.backdrop ?? c.film.poster} style={StyleSheet.absoluteFill} contentFit="cover"
                   transition={200} recyclingKey={c.film.key} />
               ) : null}
               <LinearGradient colors={['rgba(0,0,0,0.72)', 'rgba(0,0,0,0.05)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.55)']}

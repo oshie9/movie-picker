@@ -5,11 +5,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
-  FadeIn, interpolate, withRepeat, withTiming, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, type SharedValue,
+  FadeIn, interpolate, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { colors, haptics, RatingsRow, size, type } from '@/design';
+import { colors, haptics, imageCache, prefetchImages, RatingsRow, size, Skeleton, type } from '@/design';
 import { useLog } from '@/lib/store';
 
 import { MoodPills, moodsFor, runtimeText, useFilmFacts } from '../film-facts';
@@ -177,7 +177,7 @@ export function Carousel({ width, height: maxHeight, films: given, index, onCent
   // Load the posters around the centre before they slide in.
   const near = films.length ? [-2, -1, 0, 1, 2, 3, 4].map((o) => films[(((centre + o) % n) + n) % n]?.poster).filter(Boolean).join('|') : '';
   useEffect(() => {
-    if (near) Image.prefetch(near.split('|'));
+    if (near) prefetchImages(near.split('|'));
   }, [near]);
 
   // Glide on by one every few seconds while nobody is touching it.
@@ -264,7 +264,7 @@ export function Carousel({ width, height: maxHeight, films: given, index, onCent
       {/* The room light: the centred poster, blurred, fading into the next one. */}
       {film ? (
         <View pointerEvents="none" style={[styles.ambient, { width, top: -cardH * 0.35, height: cardH * 1.7 }]}>
-          <Image source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={60} transition={700} />
+          <Image cachePolicy={imageCache} source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={60} transition={700} />
           <LinearGradient
             colors={[room, `${room}00`, `${room}00`, room]}
             locations={[0, 0.3, 0.6, 1]}
@@ -293,19 +293,15 @@ export function Carousel({ width, height: maxHeight, films: given, index, onCent
 
 /** Before the films arrive (a soft breathing poster), or when there are none to show (offline, empty log). */
 function Placeholder({ width, cardW, cardH, loading }: { width: number; cardW: number; cardH: number; loading: boolean }) {
-  const pulse = useSharedValue(0.5);
-  useEffect(() => {
-    if (loading) pulse.set(withRepeat(withTiming(1, { duration: 900 }), -1, true));
-  }, [loading, pulse]);
-  const breathe = useAnimatedStyle(() => ({ opacity: loading ? pulse.value : 0.5 }));
   return (
     <View style={{ width, alignItems: 'center' }}>
-      <Animated.View style={[styles.skeleton, { width: cardW, height: cardH, marginTop: 8 }, breathe]} />
-      <View style={[styles.details, { justifyContent: 'flex-start' }]}>
+      {loading ? <Skeleton width={cardW} height={cardH} radius={20} style={{ marginTop: 8 }} />
+        : <View style={[styles.skeleton, { width: cardW, height: cardH, marginTop: 8 }]} />}
+      <View style={styles.details}>
         {loading ? (
           <>
-            <View style={[styles.bar, { width: cardW * 0.7, height: 20 }]} />
-            <View style={[styles.bar, { width: cardW * 0.45 }]} />
+            <Skeleton width={cardW * 0.7} height={20} radius={7} />
+            <Skeleton width={cardW * 0.45} height={14} radius={7} />
           </>
         ) : (
           <>
@@ -380,7 +376,7 @@ function Card({ film, index, count, pos, cardW, cardH, step }: {
     <Animated.View style={[styles.card, { width: cardW, height: cardH, top: 8 }, style]}>
       <Animated.View style={[styles.glow, { width: cardW, height: cardH }, rim]} />
       <View style={[styles.face, { width: cardW, height: cardH }]}>
-        <Image source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={film.key} transition={0} />
+        <Image cachePolicy={imageCache} source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={film.key} transition={0} />
         <LinearGradient colors={['rgba(255,255,255,0.1)', 'rgba(255,255,255,0)']} locations={[0, 0.3]} style={StyleSheet.absoluteFill} />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, shade]} />
         <Animated.View style={[StyleSheet.absoluteFill, styles.rim, rim]} />
@@ -403,7 +399,6 @@ const styles = StyleSheet.create({
   title: { ...type.title2, fontWeight: '700', color: colors.text, textAlign: 'center' },
   meta: { ...type.subheadline, color: colors.textSecondary },
   ratings: { minHeight: 20, justifyContent: 'center' },
-  skeleton: { borderRadius: 20, backgroundColor: colors.surface },
-  bar: { height: 14, borderRadius: 7, backgroundColor: colors.surface },
+  skeleton: { borderRadius: 20, backgroundColor: colors.surface, opacity: 0.5 },
   summary: { ...type.footnote, color: colors.textSecondary, textAlign: 'center', lineHeight: 18 },
 });

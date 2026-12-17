@@ -9,7 +9,7 @@ import { Alert, Animated, Easing, Linking, Pressable, StyleSheet, Text, useWindo
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, Ellipse, LinearGradient as SvgGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { colors, haptics } from '@/design';
+import { colors, haptics, imageCache } from '@/design';
 import { getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
 
@@ -227,7 +227,7 @@ export function Reveal({ winner }: { winner: Winner }) {
       {art ? (
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: Animated.multiply(v.ambient, 0.4) }]}>
           <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateX: artX }, { scale: artScale }] }]}>
-            <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={40} />
+            <Image cachePolicy={imageCache} source={art} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={40} />
           </Animated.View>
         </Animated.View>
       ) : null}
@@ -328,7 +328,7 @@ export function Reveal({ winner }: { winner: Winner }) {
             <Animated.View style={[styles.rimGlow, { width: posterW, height: posterH, opacity: v.rim }]} />
             <Pressable onPress={openDetails} accessibilityRole="button" accessibilityLabel={`${film.title}, film details`}
               style={[styles.poster, { width: posterW, height: posterH }]}>
-              {film.poster ? <Image source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+              {film.poster ? <Image cachePolicy={imageCache} source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
               <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.65)']} locations={[0.62, 1]} style={StyleSheet.absoluteFill} />
               <Animated.View pointerEvents="none" style={[styles.shine, { width: posterW * 0.5, height: posterH * 1.6, transform: [{ translateX: shineX }, { rotate: '18deg' }] }]}>
                 <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,244,225,0.35)', 'rgba(255,255,255,0)']}
@@ -336,7 +336,7 @@ export function Reveal({ winner }: { winner: Winner }) {
               </Animated.View>
               <Animated.View style={[styles.logoBox, { opacity: v.title }]}>
                 {logo ? (
-                  <Image source={logo} style={styles.logo} contentFit="contain" accessibilityLabel={film.title} />
+                  <Image cachePolicy={imageCache} source={logo} style={styles.logo} contentFit="contain" accessibilityLabel={film.title} />
                 ) : (
                   <Text style={styles.posterTitle} numberOfLines={2} adjustsFontSizeToFit>{film.title.toUpperCase()}</Text>
                 )}
