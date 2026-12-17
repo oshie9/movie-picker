@@ -5,10 +5,10 @@ import { Easing } from 'react-native-reanimated';
  * `withSpring(0.96, spring.press)`, `withTiming(1, timing.page)`.
  */
 export const spring = {
-  /** Finger-down squeeze on anything tappable. */
-  press: { damping: 18, stiffness: 300, mass: 1 },
+  /** Finger-down squeeze on anything tappable. Critically damped like iOS: settles with no bounce. */
+  press: { damping: 36, stiffness: 320, mass: 1, overshootClamping: true },
   /** Cards settling, sheets, things that should land quickly with no wobble. */
-  snappy: { damping: 20, stiffness: 260, mass: 1 },
+  snappy: { damping: 32, stiffness: 260, mass: 1, overshootClamping: true },
   /** Larger moves (a card flying back, a pass rising). */
   gentle: { damping: 18, stiffness: 210, mass: 1 },
   /** A little bounce for celebrations (match, winner). */
@@ -29,3 +29,5 @@ export const timing = {
 
 /** How far a pressed control shrinks. */
 export const PRESS_SCALE = 0.96;
+/** Posters and other large tiles shrink less, like icons on the iOS Home Screen. */
+export const TILE_PRESS_SCALE = 0.97;
