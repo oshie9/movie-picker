@@ -56,7 +56,9 @@ function RowGrid() {
           ListHeaderComponent={curated ? <ListActions title={title} films={row.films} /> : undefined}
           renderItem={({ item }) => (
             <Poster tmdbId={item.tmdbId} title={item.title} year={item.year} poster={item.poster} width={tile}
-              caption={item.outside ? 'Something different' : row.caption === 'because' && item.because ? `Like ${item.because.title}` : item.year}
+              caption={item.outside ? 'Something different'
+                : row.caption !== 'year' && item.reason ? item.reason
+                  : row.caption === 'because' && item.because ? `Like ${item.because.title}` : item.year}
               onLongPress={menu ? () => menu.open(item) : undefined} />
           )}
         />
