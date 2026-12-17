@@ -2,12 +2,13 @@ import Slider from '@react-native-community/slider';
 import { router } from 'expo-router';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import {
-  Animated, Easing, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
-} from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, radius, space, haptics } from '@/design';
+import {
+  Button, colors, GlassSurface, haptics, IconButton, PressableScale, radius, size, space, spring, timing, type,
+} from '@/design';
 
 import { GENRES } from './deck';
 import type { LocalSettings } from './settings';
@@ -35,12 +36,13 @@ export function SetupFlow({ settings, update, onStart, preset }: Props) {
   const STEPS = steps.length;
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState(0);
-  const [slide] = useState(() => new Animated.Value(0));
+  // Step-to-step slide and fade, on the UI thread with the shared page timing.
+  const slide = useSharedValue(0);
   const direction = useRef(1);
 
   useEffect(() => {
-    slide.setValue(direction.current * 40);
-    Animated.timing(slide, { toValue: 0, duration: 320, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true }).start();
+    slide.set(direction.current);
+    slide.set(withTiming(0, timing.page));
   }, [step, slide]);
 
   const go = (to: number) => {
@@ -48,10 +50,16 @@ export function SetupFlow({ settings, update, onStart, preset }: Props) {
     haptics.select();
     setStep(to);
   };
-  const next = () => (step + 1 < STEPS ? go(step + 1) : onStart());
+  const next = () => {
+    if (step + 1 < STEPS) go(step + 1);
+    else { haptics.commit(); onStart(); }
+  };
   const back = () => (step === 0 ? router.back() : go(step - 1));
 
-  const opacity = slide.interpolate({ inputRange: [-40, 0, 40], outputRange: [0, 1, 0] });
+  const pageStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(Math.abs(slide.value), [0, 1], [1, 0]),
+    transform: [{ translateX: slide.value * 40 }],
+  }));
 
   let page: ReactNode;
   let primary = 'Continue';
@@ -79,19 +87,15 @@ export function SetupFlow({ settings, update, onStart, preset }: Props) {
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <View style={[styles.topBar, { paddingTop: insets.top + 4 }]}>
-        <Pressable onPress={back} hitSlop={12} style={styles.topButton} accessibilityRole="button"
-          accessibilityLabel={step === 0 ? 'Close' : 'Back'}>
-          <SymbolView name={step === 0 ? 'xmark' : 'chevron.backward'} size={18} weight="semibold" tintColor={colors.text} />
-        </Pressable>
+        <IconButton icon={step === 0 ? 'xmark' : 'chevron.backward'} onPress={back} haptic={null}
+          accessibilityLabel={step === 0 ? 'Close' : 'Back'} />
         <View style={styles.dots} accessibilityLabel={`Step ${step + 1} of ${STEPS}`}>
-          {Array.from({ length: STEPS }, (_, i) => (
-            <View key={i} style={[styles.dot, i === step && styles.dotOn]} />
-          ))}
+          {Array.from({ length: STEPS }, (_, i) => <Dot key={i} on={i === step} done={i < step} />)}
         </View>
-        <View style={styles.topButton} />
+        <View style={styles.topSpacer} />
       </View>
 
-      <Animated.View style={{ flex: 1, opacity, transform: [{ translateX: slide }] }}>
+      <Animated.View style={[{ flex: 1 }, pageStyle]}>
         <ScrollView
           contentContainerStyle={styles.page}
           keyboardShouldPersistTaps="handled"
@@ -102,10 +106,7 @@ export function SetupFlow({ settings, update, onStart, preset }: Props) {
       </Animated.View>
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
-        <Pressable onPress={next} style={({ pressed }) => [styles.primary, pressed && { opacity: 0.85 }]}
-          accessibilityRole="button">
-          <Text style={styles.primaryText}>{primary}</Text>
-        </Pressable>
+        <Button title={primary} onPress={next} variant="primary" haptic={null} />
         <Pressable onPress={secondary?.onPress} disabled={!secondary} style={styles.secondary} accessibilityRole="button"
           accessibilityElementsHidden={!secondary}>
           <Text style={[styles.secondaryText, !secondary && { opacity: 0 }]}>{secondary?.title ?? ' '}</Text>
@@ -115,10 +116,44 @@ export function SetupFlow({ settings, update, onStart, preset }: Props) {
   );
 }
 
+/** A progress dot: the current step stretches into a warm-white capsule on a spring. */
+function Dot({ on, done }: { on: boolean; done: boolean }) {
+  const v = useSharedValue(on ? 1 : 0);
+  useEffect(() => { v.set(withSpring(on ? 1 : 0, spring.snappy)); }, [on, v]);
+  const style = useAnimatedStyle(() => ({
+    width: interpolate(v.value, [0, 1], [7, 22]),
+    opacity: interpolate(v.value, [0, 1], [done ? 0.7 : 0.35, 1]),
+  }));
+  return <Animated.View style={[styles.dot, style]} />;
+}
+
+/** A glass tile: one tappable choice. Selected tiles light up warm white with a check. */
+function Tile({ on, onPress, title, detail, role = 'radio', children, style }: {
+  on?: boolean; onPress?: () => void; title: string; detail?: string; role?: 'radio' | 'checkbox' | 'button';
+  children?: ReactNode; style?: object;
+}) {
+  return (
+    <PressableScale onPress={onPress} haptic={onPress ? 'select' : null} scale={0.97} disabled={!onPress && !children}
+      accessibilityRole={role} accessibilityState={role === 'button' ? undefined : { checked: !!on, selected: !!on }}
+      style={[styles.tile, on && styles.tileOn, style]}>
+      {on ? null : <GlassSurface intensity={28} style={[StyleSheet.absoluteFill, styles.tileGlass]} />}
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.tileTitle, on && { color: colors.onPrimary }]}>{title}</Text>
+        {detail ? <Text style={[styles.tileDetail, on && { color: 'rgba(17,17,17,0.6)' }]}>{detail}</Text> : null}
+      </View>
+      {children ?? (on ? <SymbolView name="checkmark.circle.fill" size={22} tintColor={colors.onPrimary} /> : (
+        <View style={styles.tileRing} />
+      ))}
+    </PressableScale>
+  );
+}
+
 function Header({ symbol, title, subtitle }: { symbol: SFSymbol; title: string; subtitle: string }) {
   return (
     <View style={styles.header}>
-      <SymbolView name={symbol} size={52} tintColor={colors.accent} type="hierarchical" />
+      <GlassSurface style={styles.headerIcon}>
+        <SymbolView name={symbol} size={30} tintColor={colors.primaryFill} type="hierarchical" />
+      </GlassSurface>
       <Text style={styles.title} accessibilityRole="header">{title}</Text>
       <Text style={styles.subtitle}>{subtitle}</Text>
     </View>
@@ -141,7 +176,7 @@ function NamesStep({ settings, update, preset }: StepProps & { preset?: Props['p
             : 'Add everyone who’s choosing tonight. You’ll take turns on this iPhone.'
         }
       />
-      <View style={styles.group}>
+      <GlassSurface intensity={28} style={styles.group}>
         {players.map((p, i) => (
           <View key={i} style={[styles.row, i > 0 && styles.rowBorder]}>
             <TextInput
@@ -159,19 +194,19 @@ function NamesStep({ settings, update, preset }: StepProps & { preset?: Props['p
             {players.length > 2 ? (
               <Pressable onPress={() => update({ players: players.filter((_, j) => j !== i) })} hitSlop={10}
                 accessibilityRole="button" accessibilityLabel={`Remove person ${i + 1}`}>
-                <SymbolView name="minus.circle.fill" size={22} tintColor="#FF453A" />
+                <SymbolView name="minus.circle.fill" size={22} tintColor={colors.danger} />
               </Pressable>
             ) : null}
           </View>
         ))}
         {players.length < MAX_PLAYERS ? (
-          <Pressable onPress={() => update({ players: [...players, ''] })} style={[styles.row, styles.rowBorder]}
+          <Pressable onPress={() => { haptics.select(); update({ players: [...players, ''] }); }} style={[styles.row, styles.rowBorder]}
             accessibilityRole="button">
-            <SymbolView name="plus.circle.fill" size={22} tintColor={colors.accent} />
+            <SymbolView name="plus.circle.fill" size={22} tintColor={colors.primaryFill} />
             <Text style={styles.addText}>Add Person</Text>
           </Pressable>
         ) : null}
-      </View>
+      </GlassSurface>
       <Text style={styles.footnote}>Names are optional.</Text>
     </>
   );
@@ -183,10 +218,10 @@ function CountStep({ settings, update }: StepProps) {
   return (
     <>
       <Header symbol="film.stack.fill" title="How many films?" subtitle="Everyone swipes through the same set." />
-      <View style={styles.countBox}>
+      <GlassSurface intensity={28} style={styles.countBox}>
         <Text style={styles.count}>{size}</Text>
         <Text style={styles.countLabel}>films</Text>
-      </View>
+      </GlassSurface>
       <Slider
         value={size}
         minimumValue={10}
@@ -199,8 +234,8 @@ function CountStep({ settings, update }: StepProps) {
             update({ size: n });
           }
         }}
-        minimumTrackTintColor={colors.accent}
-        maximumTrackTintColor={colors.surfaceRaised}
+        minimumTrackTintColor={colors.primaryFill}
+        maximumTrackTintColor={colors.fill}
         style={{ marginTop: space.lg }}
         accessibilityLabel="Number of films"
       />
@@ -226,15 +261,17 @@ function GenresStep({ settings, update }: StepProps) {
         title="What are you in the mood for?"
         subtitle="Choose as many as you like, or skip to see a bit of everything."
       />
-      <View style={styles.chips}>
+      <View style={styles.grid}>
         {GENRES.map((g) => {
           const on = genres.includes(g.name);
           return (
-            <Pressable key={g.id} onPress={() => toggle(g.name)} style={[styles.chip, on && styles.chipOn]}
+            <PressableScale key={g.id} onPress={() => toggle(g.name)} haptic={null} scale={0.96}
+              style={[styles.chip, on && styles.tileOn]}
               accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
-              {on ? <SymbolView name="checkmark" size={12} weight="bold" tintColor={colors.onAccent} /> : null}
-              <Text style={[styles.chipText, on && { color: colors.onAccent }]}>{g.label}</Text>
-            </Pressable>
+              {on ? null : <GlassSurface intensity={28} style={[StyleSheet.absoluteFill, styles.chipGlass]} />}
+              <Text style={[styles.chipText, on && { color: colors.onPrimary }]} numberOfLines={1}>{g.label}</Text>
+              {on ? <SymbolView name="checkmark" size={13} weight="bold" tintColor={colors.onPrimary} /> : null}
+            </PressableScale>
           );
         })}
       </View>
@@ -253,21 +290,11 @@ function TimeStep({ settings, update }: StepProps) {
   return (
     <>
       <Header symbol="clock.fill" title="How much time do you have?" subtitle="Longer films will be left out." />
-      <View style={styles.group}>
-        {TIME_CHOICES.map((c, i) => {
-          const on = settings.maxMinutes === c.minutes;
-          return (
-            <Pressable key={c.title} onPress={() => { haptics.select(); update({ maxMinutes: c.minutes }); }}
-              style={[styles.row, styles.optionRow, i > 0 && styles.rowBorder]}
-              accessibilityRole="radio" accessibilityState={{ selected: on }}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.optionTitle}>{c.title}</Text>
-                <Text style={styles.optionDetail}>{c.detail}</Text>
-              </View>
-              {on ? <SymbolView name="checkmark" size={17} weight="semibold" tintColor={colors.accent} /> : null}
-            </Pressable>
-          );
-        })}
+      <View style={styles.tiles}>
+        {TIME_CHOICES.map((c) => (
+          <Tile key={c.title} title={c.title} detail={c.detail} on={settings.maxMinutes === c.minutes}
+            onPress={() => update({ maxMinutes: c.minutes })} />
+        ))}
       </View>
     </>
   );
@@ -285,20 +312,17 @@ function OptionsStep({ settings, update, preset }: StepProps & { preset?: boolea
   return (
     <>
       <Header symbol="slider.horizontal.3" title="A few last things" subtitle="You can change these next time too." />
-      <View style={styles.group}>
-        {rows.map((r, i) => (
-          <View key={r.key} style={[styles.row, styles.optionRow, i > 0 && styles.rowBorder]}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.optionTitle}>{r.title}</Text>
-              <Text style={styles.optionDetail}>{r.detail}</Text>
-            </View>
+      <View style={styles.tiles}>
+        {rows.map((r) => (
+          <Tile key={r.key} title={r.title} detail={r.detail} role="button"
+            onPress={() => update({ [r.key]: !settings[r.key] } as Partial<LocalSettings>)}>
             <Switch
               value={settings[r.key] as boolean}
-              onValueChange={(v) => update({ [r.key]: v } as Partial<LocalSettings>)}
+              onValueChange={(v) => { haptics.select(); update({ [r.key]: v } as Partial<LocalSettings>); }}
               trackColor={{ true: colors.success }}
               accessibilityLabel={r.title}
             />
-          </View>
+          </Tile>
         ))}
       </View>
     </>
@@ -307,41 +331,43 @@ function OptionsStep({ settings, update, preset }: StepProps & { preset?: boolea
 
 const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg },
-  topButton: {
-    width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(118,118,128,0.24)',
-  },
-  dots: { flexDirection: 'row', gap: 7 },
-  dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: 'rgba(235,235,245,0.3)' },
-  dotOn: { backgroundColor: colors.text, width: 18 },
-  page: { paddingHorizontal: space.xl + 4, paddingTop: space.xxl, paddingBottom: space.xl },
+  topSpacer: { width: size.iconButton },
+  dots: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  dot: { height: 7, borderRadius: 3.5, backgroundColor: colors.primaryFill },
+  page: { paddingHorizontal: size.gutter + 4, paddingTop: space.xxl, paddingBottom: space.xl },
   header: { alignItems: 'center', gap: space.md, marginBottom: space.xxl },
-  title: { fontSize: 34, lineHeight: 41, fontWeight: '700', letterSpacing: 0.4, color: colors.text, textAlign: 'center', marginTop: space.sm },
-  subtitle: { fontSize: 17, lineHeight: 23, color: colors.textSecondary, textAlign: 'center' },
-  group: { backgroundColor: colors.surface, borderRadius: radius.md, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, minHeight: 50 },
-  rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(84,84,88,0.65)' },
-  input: { flex: 1, height: 50, fontSize: 17, color: colors.text },
-  addText: { fontSize: 17, color: colors.accent },
-  footnote: { fontSize: 13, color: colors.textSecondary, textAlign: 'center', marginTop: space.md },
-  countBox: { alignItems: 'center' },
-  count: { fontSize: 76, lineHeight: 82, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
-  countLabel: { fontSize: 17, color: colors.textSecondary, marginTop: -4 },
+  headerIcon: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center' },
+  title: { ...type.largeTitle, textAlign: 'center', marginTop: space.sm },
+  subtitle: { ...type.body, color: colors.textSecondary, lineHeight: 23, textAlign: 'center' },
+  group: { borderRadius: radius.lg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, minHeight: size.row + 4 },
+  rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
+  input: { flex: 1, height: size.row + 4, ...type.body },
+  addText: { ...type.body, color: colors.primaryFill },
+  footnote: { ...type.footnote, textAlign: 'center', marginTop: space.md },
+  countBox: { alignSelf: 'center', alignItems: 'center', borderRadius: radius.lg, paddingHorizontal: space.xxl, paddingVertical: space.lg },
+  count: { ...type.number },
+  countLabel: { ...type.body, color: colors.textSecondary, marginTop: -4 },
   scale: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 },
-  scaleText: { fontSize: 13, color: colors.textTertiary },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 },
+  scaleText: { ...type.footnote, color: colors.textTertiary },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   chip: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, height: 40,
-    borderRadius: radius.pill, backgroundColor: colors.surface,
+    flexBasis: '47%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: space.lg, height: 54, borderRadius: radius.md, overflow: 'hidden',
   },
-  chipOn: { backgroundColor: colors.accent },
-  chipText: { fontSize: 16, fontWeight: '500', color: colors.text },
-  optionRow: { paddingVertical: 12 },
-  optionTitle: { fontSize: 17, color: colors.text },
-  optionDetail: { fontSize: 13, lineHeight: 18, color: colors.textSecondary, marginTop: 2 },
-  footer: { paddingHorizontal: space.xl + 4, paddingTop: space.md, gap: 2 },
-  primary: { height: 52, borderRadius: 14, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { fontSize: 17, fontWeight: '600', color: colors.onAccent },
+  chipGlass: { borderRadius: radius.md },
+  chipText: { ...type.headline, flexShrink: 1 },
+  tiles: { gap: 10 },
+  tile: {
+    flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: 14,
+    minHeight: 64, borderRadius: radius.lg, overflow: 'hidden',
+  },
+  tileGlass: { borderRadius: radius.lg },
+  tileOn: { backgroundColor: colors.primaryFill },
+  tileTitle: { ...type.headline },
+  tileDetail: { ...type.footnote, marginTop: 2 },
+  tileRing: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: colors.quaternary },
+  footer: { paddingHorizontal: size.gutter + 4, paddingTop: space.md, gap: 2 },
   secondary: { height: 44, alignItems: 'center', justifyContent: 'center' },
-  secondaryText: { fontSize: 17, color: colors.accent },
+  secondaryText: { ...type.body, color: colors.textSecondary },
 });

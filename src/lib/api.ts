@@ -77,6 +77,7 @@ export async function getFilm(imdbID: string): Promise<FilmDetails> {
     logline: clean(d.Plot),
     imdbRating: clean(d.imdbRating),
     rottenTomatoes: rt?.Value ?? null,
+    metacritic: clean(d.Metascore),
     poster: images.poster ?? clean(d.Poster),
     backdrop: images.backdrop,
   };

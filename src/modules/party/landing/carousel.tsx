@@ -144,7 +144,8 @@ function useCarouselFilms(): { films: CarouselFilm[]; loading: boolean } {
  * tilting away as they slide. The light behind it is the centred poster itself, blurred, and the
  * quiet details under it (title, length, ratings, a two-line summary, mood) follow the poster.
  * It drifts on its own; drag to glide through, tap a side poster to bring it in, tap the centre to open it.
- * Every frame of motion runs on the UI thread.
+ * The centred poster stays sharp; the others blur and dim with distance, and fade into the room at
+ * the sides. Every frame of motion runs on the UI thread.
  */
 export function Carousel({ width, height: maxHeight, films: given, index, onCentre, onOpen, autoPlay = true, room = ROOM }: {
   width: number;
@@ -283,6 +284,11 @@ export function Carousel({ width, height: maxHeight, films: given, index, onCent
                 ? <Card key={f.key} film={f} index={i} count={n} pos={pos} cardW={cardW} cardH={cardH} step={step} />
                 : null;
             })}
+            {/* Soft falloff at the sides: the far posters melt into the room instead of ending at the edge. */}
+            <LinearGradient pointerEvents="none" colors={[room, `${room}00`]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }}
+              style={[styles.edgeFade, { left: 0, width: width * 0.16 }]} />
+            <LinearGradient pointerEvents="none" colors={[`${room}00`, room]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }}
+              style={[styles.edgeFade, { right: 0, width: width * 0.16 }]} />
           </View>
         </GestureDetector>
       </GestureHandlerRootView>
@@ -369,14 +375,36 @@ function Card({ film, index, count, pos, cardW, cardH, step }: {
     let d = index - pos.value;
     d = ((d % count) + count) % count;
     if (d > count / 2) d -= count;
-    return { opacity: interpolate(Math.abs(d), [0, 1, 2], [0, 0.4, 0.7], 'clamp') };
+    return { opacity: interpolate(Math.abs(d), [0, 0.15, 1, 2], [0, 0, 0.42, 0.72], 'clamp') };
   });
+  // Focus by distance: the centre is sharp, neighbours go soft, the far ones softer still.
+  // Two pre-blurred copies cross-fade on the UI thread (opacity only), so it holds 120Hz.
+  const softBlur = useAnimatedStyle(() => {
+    let d = index - pos.value;
+    d = ((d % count) + count) % count;
+    if (d > count / 2) d -= count;
+    return { opacity: interpolate(Math.abs(d), [0.08, 0.9], [0, 1], 'clamp') };
+  });
+  const deepBlur = useAnimatedStyle(() => {
+    let d = index - pos.value;
+    d = ((d % count) + count) % count;
+    if (d > count / 2) d -= count;
+    return { opacity: interpolate(Math.abs(d), [1, 1.9], [0, 1], 'clamp') };
+  });
+  // Blurred copies don't need full resolution: a small poster blurs faster and looks the same.
+  const small = film.poster.replace('/t/p/w500/', '/t/p/w185/');
 
   return (
     <Animated.View style={[styles.card, { width: cardW, height: cardH, top: 8 }, style]}>
       <Animated.View style={[styles.glow, { width: cardW, height: cardH }, rim]} />
       <View style={[styles.face, { width: cardW, height: cardH }]}>
         <Image cachePolicy={imageCache} source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={film.key} transition={0} />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, softBlur]}>
+          <Image cachePolicy={imageCache} source={small} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={6} transition={0} />
+        </Animated.View>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, deepBlur]}>
+          <Image cachePolicy={imageCache} source={small} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={16} transition={0} />
+        </Animated.View>
         <LinearGradient colors={['rgba(255,255,255,0.1)', 'rgba(255,255,255,0)']} locations={[0, 0.3]} style={StyleSheet.absoluteFill} />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, shade]} />
         <WatchedMark imdbID={film.imdbID} title={film.title} year={film.year} />
@@ -389,6 +417,7 @@ function Card({ film, index, count, pos, cardW, cardH, step }: {
 const styles = StyleSheet.create({
   ambient: { position: 'absolute', left: 0, opacity: 0.55 },
   card: { position: 'absolute' },
+  edgeFade: { position: 'absolute', top: 0, bottom: 0, zIndex: 200, opacity: 0.85 },
   glow: {
     position: 'absolute', borderRadius: 20, backgroundColor: '#111',
     shadowColor: '#000', shadowOpacity: 0.7, shadowRadius: 24, shadowOffset: { width: 0, height: 16 },

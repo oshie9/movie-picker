@@ -15,6 +15,11 @@ export type FilmFacts = {
   summary: string | null;
   imdbRating: string | null;
   rottenTomatoes: string | null;
+  metacritic: string | null;
+  /** Content rating, e.g. "PG-13", "R". */
+  rated: string | null;
+  director: string | null;
+  actors: string[];
 };
 
 type Ref = { imdbID?: string | null; tmdbId?: number | null };
@@ -31,6 +36,7 @@ async function load(r: Ref): Promise<FilmFacts | null> {
     return {
       imdbID: id, title: f.title, year: f.year, runtimeMinutes: f.runtimeMinutes, genres: f.genres,
       summary: f.logline, imdbRating: f.imdbRating, rottenTomatoes: f.rottenTomatoes,
+      metacritic: f.metacritic ?? null, rated: f.rated, director: f.director, actors: f.actors,
     };
   } catch {
     return null;
@@ -94,30 +100,50 @@ const MOODS: [string, string][] = [
   ['Drama', 'Moving'],
 ];
 
-/** Up to two mood tags, e.g. "Mind-Bending", "Acclaimed". */
-export function moodsFor(genres: string[], runtimeMinutes?: number | null, imdbRating?: string | null): string[] {
+/**
+ * Mood tags, e.g. "Acclaimed", "Mind-Bending", "Quick Watch". Two under the carousel; the swipe
+ * card asks for three or more. Genres first (most telling), then rating, length and era fill in.
+ */
+export function moodsFor(
+  genres: string[], runtimeMinutes?: number | null, imdbRating?: string | null,
+  { max = 2, year }: { max?: number; year?: string | null } = {},
+): string[] {
   const out: string[] = [];
+  const add = (m: string) => { if (out.length < max && !out.includes(m)) out.push(m); };
   const rating = imdbRating ? parseFloat(imdbRating) : NaN;
-  if (rating >= 8) out.push('Acclaimed');
-  for (const [g, mood] of MOODS) {
-    if (out.length >= 2) break;
-    if (genres.includes(g) && !out.includes(mood)) out.push(mood);
+  if (rating >= 8) add('Acclaimed');
+  const genreMoods = MOODS.filter(([g]) => genres.includes(g)).map(([, m]) => m);
+  // With room for three or more, let a second genre speak before length and era.
+  genreMoods.slice(0, 2).forEach(add);
+  if (runtimeMinutes) {
+    if (runtimeMinutes >= 150) add('Epic Length');
+    else if (runtimeMinutes <= 95) add('Quick Watch');
   }
-  if (out.length < 2 && runtimeMinutes) {
-    if (runtimeMinutes >= 150) out.push('Epic Length');
-    else if (runtimeMinutes <= 95) out.push('Quick Watch');
-  }
-  return out.slice(0, 2);
+  genreMoods.slice(2).forEach(add);
+  if (rating >= 7 && rating < 8) add('Crowd-Pleaser');
+  const y = year ? parseInt(year, 10) : NaN;
+  const now = new Date().getFullYear();
+  if (y >= now - 1) add('Fresh Release');
+  else if (y < 1980) add('Old-School Classic');
+  else if (y < 2000) add(rating >= 7.5 ? 'Modern Classic' : 'Retro');
+  if (runtimeMinutes && runtimeMinutes > 95 && runtimeMinutes < 150) add('Easy Evening');
+  if (genreMoods.length === 0) add('Something Different');
+  // Still short (details not loaded yet): the decade always says something true.
+  if (y > 1900) add(`${Math.floor(y / 10) * 10}s`);
+  add('Movie Night');
+  return out;
 }
 
 /** Small glass capsules for the mood tags. */
-export function MoodPills({ moods, compact }: { moods: string[]; compact?: boolean }) {
+export function MoodPills({ moods, compact, align = 'center' }: { moods: string[]; compact?: boolean; align?: 'center' | 'start' }) {
   if (!moods.length) return null;
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, compact && styles.rowCompact, align === 'start' && { justifyContent: 'flex-start' }]}>
       {moods.map((m) => (
         <View key={m} style={[styles.pill, compact && styles.pillCompact]}>
-          <Text style={[styles.text, compact && styles.textCompact]} numberOfLines={1}>{m}</Text>
+          {/* Compact (on a card): one line, the text eases down a touch rather than wrapping. */}
+          <Text style={[styles.text, compact && styles.textCompact]} numberOfLines={1}
+            adjustsFontSizeToFit={compact} minimumFontScale={0.82}>{m}</Text>
         </View>
       ))}
     </View>
@@ -132,12 +158,13 @@ export const runtimeText = (minutes: number | null | undefined) => {
 };
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
   pill: {
     paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.fillOnArt,
     borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassEdge,
   },
-  pillCompact: { paddingHorizontal: 9, paddingVertical: 3 },
+  rowCompact: { flexWrap: 'nowrap', gap: 5, alignSelf: 'stretch' },
+  pillCompact: { paddingHorizontal: 8, paddingVertical: 3, flexShrink: 1 },
   text: { fontSize: 13, fontWeight: '500', color: colors.textOnArt, letterSpacing: 0.1 },
   textCompact: { fontSize: 11.5 },
 });
