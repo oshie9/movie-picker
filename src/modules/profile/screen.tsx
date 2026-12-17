@@ -84,7 +84,7 @@ export function ProfileScreen() {
           <Stat label="Achievements" last><CountUp value={trophies} style={styles.statValue} /></Stat>
         </View>
 
-        <Section title="Favorites" action={{ label: 'Edit', onPress: () => router.push('/profile/favourites') }}>
+        <Section title={`${name === 'You' ? 'My' : name}\'s Tops`} action={{ label: 'Edit', onPress: () => router.push('/profile/favourites') }}>
           <TopFive films={profile.top5} />
         </Section>
         <Section title="Recently Logged" inset><RecentlyLogged recent={s.recent} /></Section>

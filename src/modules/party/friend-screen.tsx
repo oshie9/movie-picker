@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { PosterTile } from '@/components/poster-tile';
+import { Poster } from '@/modules/home/poster';
 import { StretchyHeader, useStretchyScroll } from '@/components/stretchy-header';
 import { colors, radius, space } from '@/design';
 import { useAccount } from '@/lib/account';
@@ -94,7 +94,7 @@ export function FriendScreen() {
             </Pressable>
           }
           renderItem={({ item }) => (
-            <PosterTile
+            <Poster
               imdbID={item.imdb_id}
               title={item.title}
               poster={item.poster}
