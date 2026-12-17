@@ -172,3 +172,77 @@ export async function titleLogo(tmdbId: number): Promise<TitleLogo | null> {
   writeCache(key, logo);
   return logo;
 }
+
+export type Person = { id: number; name: string };
+
+/** A film's directors. Saved for 30 days. */
+export async function directorsOf(tmdbId: number): Promise<Person[]> {
+  const key = `home:directors:v1:${tmdbId}`;
+  const cached = readCache<Person[]>(key, 30 * DAY);
+  if (cached) return cached;
+  const data = await get<{ crew?: { id: number; name: string; job: string }[] }>(`/movie/${tmdbId}/credits`);
+  if (!data) return [];
+  const people = (data.crew ?? []).filter((c) => c.job === 'Director').map((c) => ({ id: c.id, name: c.name }));
+  writeCache(key, people);
+  return people;
+}
+
+/** Films a person directed, most popular first. Saved for 7 days. */
+export async function directedBy(personId: number): Promise<TmdbFilm[]> {
+  const key = `home:directed:v1:${personId}`;
+  const cached = readCache<TmdbFilm[]>(key, 7 * DAY);
+  if (cached) return cached;
+  const data = await get<{ crew?: (RawMovie & { job?: string; popularity?: number })[] }>(`/person/${personId}/movie_credits`);
+  if (!data) return [];
+  const seen = new Set<number>();
+  const films = (data.crew ?? [])
+    .filter((m) => m.job === 'Director' && usable(m) && !seen.has(m.id) && seen.add(m.id))
+    .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))
+    .map(toFilm);
+  writeCache(key, films);
+  return films;
+}
+
+const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+
+/** Films released in the last 3 months that people are watching. Saved for 1 day. */
+export async function newReleases(): Promise<TmdbFilm[]> {
+  const key = 'home:new-releases:v1';
+  const cached = readCache<TmdbFilm[]>(key, DAY);
+  if (cached) return cached;
+  const now = new Date();
+  const data = await get<{ results?: RawMovie[] }>('/discover/movie', {
+    'primary_release_date.gte': isoDay(new Date(now.getTime() - 90 * DAY)),
+    'primary_release_date.lte': isoDay(now),
+    sort_by: 'popularity.desc',
+    'vote_count.gte': '40',
+    include_adult: 'false',
+  });
+  if (!data) return [];
+  const films = (data.results ?? []).filter(usable).map(toFilm);
+  writeCache(key, films);
+  return films;
+}
+
+/** Highly rated films few people have seen, in the given TMDB genre ids. Saved for 3 days. */
+export async function hiddenGems(genreIds: number[]): Promise<TmdbFilm[]> {
+  const key = `home:gems:v1:${genreIds.join('-')}`;
+  const cached = readCache<TmdbFilm[]>(key, 3 * DAY);
+  if (cached) return cached;
+  const pages = await Promise.all([1, 2].map((page) => get<{ results?: RawMovie[] }>('/discover/movie', {
+    with_genres: genreIds.join('|'),
+    'vote_average.gte': '7.2',
+    'vote_count.gte': '150',
+    'vote_count.lte': '2500',
+    sort_by: 'vote_average.desc',
+    include_adult: 'false',
+    page: String(page),
+  })));
+  if (pages.every((p) => !p)) return [];
+  const films = pages.flatMap((p) => p?.results ?? []).filter(usable).map(toFilm);
+  writeCache(key, films);
+  return films;
+}
+
+/** TMDB genre name to id, for discover queries. */
+export const GENRE_IDS: Record<string, number> = Object.fromEntries(Object.entries(GENRES).map(([id, name]) => [name, Number(id)]));
