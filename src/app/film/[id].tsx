@@ -107,7 +107,8 @@ function FilmBody({ film }: { film: FilmDetails }) {
         </View>
         {entry && watched ? <Rewatch count={viewingsOf(entry).length} onPress={() => addViewing(film)} /> : null}
 
-        <RatingCard value={entry?.rating ?? null} onRate={(rating) => update(film, { rating, status: 'watched' })}>
+        <RatingCard value={entry?.rating ?? null} details={entry?.details}
+          onRate={(rating, details) => update(film, { rating, details, status: 'watched' })}>
           <ReviewSection entry={entry} />
         </RatingCard>
       </View>

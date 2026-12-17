@@ -35,6 +35,19 @@ export type Review = {
   updatedAt: string;
 };
 
+/**
+ * "Rate the details" scores (film-rating module). Each is 0.5 to 5 in half steps; a missing key
+ * means that slider was never touched. `gut` is the star rating given before the blend, so the
+ * final `rating` can be re-blended when a slider moves.
+ */
+export type RatingDetails = {
+  gut: number | null;
+  story?: number;
+  acting?: number;
+  cinematography?: number;
+  sound?: number;
+};
+
 export type LogEntry = {
   imdbID: string;
   title: string;
@@ -61,4 +74,6 @@ export type LogEntry = {
   countries?: string[];
   /** Your written review, or missing/null when none. */
   review?: Review | null;
+  /** Detail scores behind the rating, or missing/null when none. */
+  details?: RatingDetails | null;
 };

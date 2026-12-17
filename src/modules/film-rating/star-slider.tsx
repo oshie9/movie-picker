@@ -13,6 +13,8 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { colors, easeOut, spring } from '@/design';
 
+import { blend } from './blend';
+
 const MaskedView = RNMaskedView as unknown as ComponentType<ViewProps & { maskElement: ReactElement }>;
 
 export const STAR = 46;
@@ -37,25 +39,30 @@ type Props = {
   pulse: SharedValue<number>;
   /** 0 to 1 gold glow behind the stars. */
   glow: SharedValue<number>;
-  /** 0 to 1: the 5 star state (gold number, glow). */
+  /** 0 to 1: the 5 star state (glow). */
   five: SharedValue<number>;
+  /** Average of the touched detail sliders (0 = none), blended in on release. */
+  avg: SharedValue<number>;
   slide: boolean;
   effects: boolean;
   onTick: () => void;
-  onRelease: (v: number) => void;
+  /** Gut stars the finger chose, and the final blended rating. */
+  onRelease: (gut: number, final: number) => void;
 };
 
 /**
  * Five stars you can tap or slide across. Everything visual runs on the UI thread (Reanimated +
  * Gesture Handler), so the fill tracks the finger at the screen's full refresh rate.
  */
-export function StarSlider({ value, active, celebrate, pulse, glow, five, slide, effects, onTick, onRelease }: Props) {
+export function StarSlider({ value, active, celebrate, pulse, glow, five, avg, slide, effects, onTick, onRelease }: Props) {
   const [width, setWidth] = useState(0);
   const w = useSharedValue(0);
 
   // The release, started on the UI thread in the same frame the finger lifts.
-  const release = (v: number) => {
+  const release = (gut: number) => {
     'worklet';
+    const v = blend(gut, avg.value);
+    if (v !== value.value) value.set(v);
     if (effects) {
       if (v === 5) {
         celebrate.set(celebrate.value + 1);
@@ -66,7 +73,7 @@ export function StarSlider({ value, active, celebrate, pulse, glow, five, slide,
         pulse.set(withSequence(withTiming(1.05, { duration: 100, easing: easeOut }), withSpring(1, spring.bouncy)));
       }
     }
-    scheduleOnRN(onRelease, v);
+    scheduleOnRN(onRelease, gut, v);
   };
 
   const pan = usePanGesture({
@@ -152,7 +159,7 @@ function Star({ n, value, celebrate, effects }: { n: number; value: SharedValue<
       <Animated.View style={[styles.star, pop]}>
         <SymbolView name="star.fill" size={STAR} tintColor={colors.surfaceRaised} style={styles.symbol} />
         <Animated.View style={[styles.clip, clip]}>
-          <SymbolView name="star.fill" size={STAR} tintColor={colors.accent} style={styles.symbol} />
+          <SymbolView name="star.fill" size={STAR} tintColor={colors.primaryFill} style={styles.symbol} />
         </Animated.View>
       </Animated.View>
     </View>
