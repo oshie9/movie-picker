@@ -27,6 +27,8 @@ type Ctx = {
   addViewing: (film: FilmDetails, date?: string) => void;
   /** Fills in saved film facts (director, countries, genres, art) without touching status or rating. */
   enrich: (film: FilmDetails) => void;
+  /** Swaps in a whole log (cloud restore). */
+  replaceAll: (next: Record<string, LogEntry>) => void;
 };
 
 const LogContext = createContext<Ctx | null>(null);
@@ -104,6 +106,8 @@ export function LogProvider({ children }: { children: ReactNode }) {
     [log, commit],
   );
 
+  const replaceAll = useCallback((next: Log) => commit(next), [commit]);
+
   const value = useMemo<Ctx>(
     () => ({
       entries: Object.values(log).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
@@ -112,8 +116,9 @@ export function LogProvider({ children }: { children: ReactNode }) {
       remove,
       addViewing,
       enrich,
+      replaceAll,
     }),
-    [log, update, remove, addViewing, enrich],
+    [log, update, remove, addViewing, enrich, replaceAll],
   );
 
   return <LogContext.Provider value={value}>{children}</LogContext.Provider>;

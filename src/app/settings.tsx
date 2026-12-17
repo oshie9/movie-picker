@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet } from 'react-native';
 
 import { colors } from '@/constants/theme';
 import { MyMoviesSettingsSection } from '@/modules/my-movies';
+import { SyncSettingsSection } from '@/modules/sync';
 
 /**
  * App settings. Each module adds its own section here; keep this file to a list of sections.
@@ -21,6 +22,7 @@ export default function Settings() {
       />
       <ScrollView style={styles.screen} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
         <MyMoviesSettingsSection />
+        <SyncSettingsSection />
       </ScrollView>
     </>
   );

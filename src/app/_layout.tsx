@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { colors } from '@/constants/theme';
 import { AccountProvider } from '@/lib/account';
 import { LogProvider } from '@/lib/store';
+import { CloudBackup } from '@/modules/sync';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -35,6 +36,7 @@ export default function RootLayout() {
     <ThemeProvider value={theme}>
       <LogProvider>
         <AccountProvider>
+        <CloudBackup />
         <StatusBar style="light" />
         <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
