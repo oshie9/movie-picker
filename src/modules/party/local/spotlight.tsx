@@ -21,6 +21,7 @@ import { openAddToList } from '@/modules/lists';
 
 import { WhereToWatch } from '../details-sheet';
 import { runtimeText, useFilmFacts } from '../film-facts';
+import { leavePartyPage } from '../leave';
 import { imdbIdFor } from './deck';
 import { Reveal, type Winner } from './reveal';
 
@@ -239,7 +240,7 @@ export function Spotlight({ winner }: { winner: Winner }) {
         </View>
       </Animated.View>
 
-      <IconButton icon="chevron.left" onPress={() => router.back()} accessibilityLabel="Done" haptic="tap"
+      <IconButton icon="chevron.left" onPress={leavePartyPage} accessibilityLabel="Done" haptic="tap"
         style={[styles.back, { top: insets.top + 6 }]} />
 
       <Modal visible={watchOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setWatchOpen(false)}>

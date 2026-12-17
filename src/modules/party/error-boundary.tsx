@@ -3,6 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Button, colors, size, type } from '@/design';
 
+import { leavePartyPage } from './leave';
+
 type State = { error: Error | null };
 
 /**
@@ -27,6 +29,8 @@ class PartyErrorBoundary extends Component<{ children: ReactNode }, State> {
         <Text style={type.title3}>Party hit a snag</Text>
         <Text style={styles.text}>Everyone’s choices are saved. Try again, and if this keeps happening, let us know.</Text>
         <Button title="Try Again" variant="secondary" onPress={() => this.setState({ error: null })} />
+        {/* Never a dead end: the party screen has its swipe-back turned off. */}
+        <Button title="Leave" variant="glass" onPress={leavePartyPage} />
       </View>
     );
   }
