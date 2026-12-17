@@ -4,6 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 
 import { useLog } from '@/lib/store';
 
+import { useBadgesEnabled } from './badge-setting';
 import { GlassSurface } from './glass';
 import { spring } from './motion';
 
@@ -32,12 +33,14 @@ export function useIsWatched(film: Film) {
  * spring. Place inside the poster's clipped box; it positions itself. Pass `size` 14 for thumbnails.
  */
 export const WatchedBadge = memo(function WatchedBadge({ visible = true, size = 18, symbol = 'checkmark' }: { visible?: boolean; size?: number; symbol?: 'checkmark' | 'bookmark.fill' }) {
+  const allowed = useBadgesEnabled();
   const on = useSharedValue(0);
   useEffect(() => {
-    on.value = withSpring(visible ? 1 : 0, spring.snappy);
-  }, [visible, on]);
+    on.value = withSpring(visible && allowed ? 1 : 0, spring.snappy);
+  }, [visible, allowed, on]);
   const style = useAnimatedStyle(() => ({ opacity: on.value, transform: [{ scale: 0.85 + 0.15 * on.value }] }));
   const inset = size >= 18 ? 6 : 4;
+  if (!allowed) return null;
   return (
     <Animated.View pointerEvents="none" style={[{ position: 'absolute', right: inset, bottom: inset }, style]}>
       <GlassSurface intensity={30} style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}>

@@ -1,6 +1,6 @@
 import { Switch } from 'react-native';
 
-import { colors, haptics, ListGroup, ListRow } from '@/design';
+import { colors, haptics, ListGroup, ListRow, setBadgesEnabled, useBadgesEnabled } from '@/design';
 
 import { setMyMoviesSetting, useMyMoviesSettings, type MyMoviesSettings } from './settings';
 
@@ -18,6 +18,7 @@ const DETAIL_ROWS: Row[] = [
 /** The My Movies block of the Settings page, in the shared inset-grouped list style. */
 export function MyMoviesSettingsSection() {
   const s = useMyMoviesSettings();
+  const badges = useBadgesEnabled();
 
   return (
     <>
@@ -26,6 +27,11 @@ export function MyMoviesSettingsSection() {
           title="Show Film Info on Posters"
           subtitle={s.showInfo ? undefined : 'Clean feed: posters only'}
           trailing={<Toggle k="showInfo" value={s.showInfo} label="Show film info on posters" />}
+        />
+        <ListRow
+          title="Show Watched Badges"
+          subtitle="A check for watched films and a bookmark for your watchlist, on posters everywhere"
+          trailing={<Switch value={badges} onValueChange={(v) => { haptics.select(); setBadgesEnabled(v); }} trackColor={{ true: colors.accent, false: colors.fill }} accessibilityLabel="Show watched badges" />}
         />
       </ListGroup>
       <ListGroup header="On Each Poster">

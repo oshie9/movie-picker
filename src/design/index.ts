@@ -14,6 +14,7 @@ export { SectionHeader } from './section-header';
 export { AmbientGlow } from './ambient-glow';
 export { TiltCard } from './tilt-card';
 export { FocusPull } from './focus-pull';
+export { setBadgesEnabled, useBadgesEnabled } from './badge-setting';
 export { useFilmStatus, useIsWatched, WatchedBadge, WatchedMark } from './watched-badge';
 export { ImdbBadge, RatingsRow, TomatoIcon } from './ratings';
 export { cachedJson, DAY, HOUR, imageCache, MINUTE, prefetchImages, useCachedJson } from './cache';

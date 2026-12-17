@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
-    "@expo-google-fonts/dm-serif-display": "^0.4.2",
     "@expo/ui": "~58.1.2",
     "@react-native-community/slider": "^5.2.1",
     "@react-native-masked-view/masked-view": "^0.3.2",

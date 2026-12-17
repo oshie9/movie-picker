@@ -2,13 +2,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Stack, usePreventRemove, useNavigation } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Animated, Easing, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Animated, Easing, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AmbientGlow, Button, colors, haptics, IconButton, prefetchImages, SkeletonPoster, space } from '@/design';
 import { useLog } from '@/lib/store';
 
-import { Carousel, type CarouselFilm } from '../landing/carousel';
 import { DetailsSheet, SwipeDeck, type Choice, type DeckFilm } from '../swipe-deck';
 import { buildLocalDeck, drawOne, shuffledFor } from './deck';
 import type { FinalCard } from './final-three';
@@ -358,11 +357,9 @@ function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; o
     return top.length > 1 ? top.map(({ i }) => i) : cards.map((_, i) => i);
   }, [cards]);
   const [selected, setSelected] = useState(0);
-  const [view, setView] = useState<'ranked' | 'browse'>('ranked');
   const [reel, setReel] = useState<{ winner: number } | null>(null);
   const rolling = reel !== null;
   const [info, setInfo] = useState<DeckFilm | null>(null);
-  const { width } = useWindowDimensions();
   const [fade] = useState(() => new Animated.Value(1));
   // Warm the posters now, so the reel never waits on one.
   useEffect(() => { prefetchImages(cards.map((c) => c.film.poster)); }, [cards]);
@@ -422,19 +419,6 @@ function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; o
     : matches > 1
       ? `Your final ${NUMBER_WORDS[matches] ?? matches}`
       : 'So close';
-  const finalists: CarouselFilm[] = cards.map((t) => ({
-    key: t.film.key,
-    poster: t.film.poster ?? '',
-    imdbID: t.film.imdbID ?? undefined,
-    tmdbId: t.film.tmdbId ?? undefined,
-    title: t.film.title,
-    year: t.film.year,
-    genres: t.film.genres,
-    overview: t.film.overview,
-    note: t.yes === everyone
-      ? `${everyone === 2 ? 'Both' : 'Everyone'} said yes${t.love ? ` · ${t.love} ♥` : ''}`
-      : `${t.yes} of ${everyone} said yes`,
-  }));
   return (
     <Animated.View style={{ flex: 1, opacity: fade }}>
       <AmbientGlow image={cards[selected]?.film.backdrop ?? cards[selected]?.film.poster} strength={0.55} />
@@ -442,32 +426,14 @@ function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; o
         contentInsetAdjustmentBehavior="never" showsVerticalScrollIndicator={false}>
         <Text style={[styles.h1, styles.resultsTitle]}>{heading}</Text>
         <Text style={[styles.lead, styles.resultsTitle]}>
-          {view === 'ranked'
-            ? 'Ranked by votes. Tap to choose, tap again for details.'
-            : matches ? 'Swipe through, talk it over, then lock one in.' : 'Nobody agreed on everything. These came closest.'}
+          Ranked by votes. Tap to choose, tap again for details.
         </Text>
         <View style={{ marginTop: space.xl }}>
-          {view === 'ranked' ? (
-            <Leaderboard cards={cards} players={everyone} selected={selected}
-              onSelect={(i) => { if (!rolling) setSelected(i); }}
-              onOpen={(i) => setInfo(cards[i]?.film ?? null)} />
-          ) : (
-          <Carousel
-            width={width}
-            films={finalists}
-            index={selected}
-            autoPlay={false}
-            room="#000000"
-            onCentre={(i) => { if (!rolling) setSelected(i); }}
-            onOpen={(i) => setInfo(cards[i]?.film ?? null)}
-          />
-          )}
+          <Leaderboard cards={cards} players={everyone} selected={selected}
+            onSelect={(i) => { if (!rolling) setSelected(i); }}
+            onOpen={(i) => setInfo(cards[i]?.film ?? null)} />
         </View>
       </ScrollView>
-      <IconButton icon={view === 'ranked' ? 'rectangle.stack' : 'list.number'}
-        accessibilityLabel={view === 'ranked' ? 'Browse posters' : 'Show ranking'} haptic="select"
-        onPress={() => setView((v) => (v === 'ranked' ? 'browse' : 'ranked'))}
-        style={[styles.viewToggle, { top: insets.top + 6 }]} />
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
         <HoldPill label="Lock It In" hint="Press and hold" onComplete={() => lock()} />
         <View style={styles.footerRow}>
@@ -491,7 +457,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: space.xl, backgroundColor: colors.background },
   close: { position: 'absolute', left: space.lg },
-  viewToggle: { position: 'absolute', right: space.lg },
   h1: { fontSize: 34, lineHeight: 40, fontWeight: '800', letterSpacing: -0.6, color: colors.text },
   lead: { fontSize: 15, lineHeight: 22, color: colors.textSecondary, marginTop: space.sm },
   swipeTop: { height: 74, justifyContent: 'center' },
