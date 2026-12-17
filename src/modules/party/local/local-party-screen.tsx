@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, Easing, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AmbientGlow, Button, colors, haptics, IconButton, SkeletonPoster, space } from '@/design';
+import { AmbientGlow, Button, colors, haptics, IconButton, prefetchImages, SkeletonPoster, space } from '@/design';
 import { useLog } from '@/lib/store';
 
 import { Carousel, type CarouselFilm } from '../landing/carousel';
@@ -23,6 +23,7 @@ import { SafeSpotlight } from './spotlight';
 import { clearSession, loadSession, saveSession, swipesSoFar, type Game } from './session';
 import { loadSettings, playerName, saveSettings, type LocalSettings } from './settings';
 import { SetupFlow } from './setup-flow';
+import { SafeReel, ShuffleReel } from './shuffle-reel';
 
 type Phase =
   | { kind: 'setup' }
@@ -350,41 +351,42 @@ function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; o
   // Every film anyone picked, most votes first, with who picked it.
   const [cards] = useState(() => rankCards(tally(game), game.players, game.choices));
   const matches = cards.filter((t) => t.yes === everyone).length;
-  // Decide for Us draws from the top: every film everyone said yes to, else the three that came closest.
-  const pool = matches || Math.min(3, cards.length);
+  // Shuffle: a tie for first shuffles only the tied films; otherwise every picked film goes in.
+  // (The group can still just tap one of the tied films to choose it outright.)
+  const shufflePool = useMemo(() => {
+    const top = cards.map((c, i) => ({ c, i })).filter(({ c }) => c.rank === 1);
+    return top.length > 1 ? top.map(({ i }) => i) : cards.map((_, i) => i);
+  }, [cards]);
   const [selected, setSelected] = useState(0);
   const [view, setView] = useState<'ranked' | 'browse'>('ranked');
-  const [rolling, setRolling] = useState(false);
+  const [reel, setReel] = useState<{ winner: number } | null>(null);
+  const rolling = reel !== null;
   const [info, setInfo] = useState<DeckFilm | null>(null);
   const { width } = useWindowDimensions();
   const [fade] = useState(() => new Animated.Value(1));
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  // Warm the posters now, so the reel never waits on one.
+  useEffect(() => { prefetchImages(cards.map((c) => c.film.poster)); }, [cards]);
 
-  /** "Choose for us": the passes shuffle, slowing down like a roulette wheel, then land. */
-  const decide = () => {
-    if (rolling || pool < 2) return;
-    const tickets = cards.slice(0, pool).flatMap((t, i) => Array.from({ length: 1 + t.love + (t.yes === everyone ? 1 : 0) }, () => i));
-    const landing = drawOne(tickets) ?? 0;
-    const from = selected < pool ? selected : 0;
-    const steps = 7 + ((landing - from + pool * 3) % pool);
-    setRolling(true);
-    let t = 0;
-    for (let k = 1; k <= steps; k++) {
-      t += 90 + k * k * 6;
-      timers.current.push(setTimeout(() => {
-        setSelected((from + k) % pool);
-        if (k < steps) haptics.select();
-        if (k === steps) {
-          haptics.success();
-          setRolling(false);
-        }
-      }, t));
-    }
+  /** Shuffle: the winner is drawn first, then the reel is rigged to land on it. */
+  const shuffle = () => {
+    if (rolling || shufflePool.length < 2) return;
+    const winner = drawOne(shufflePool) ?? shufflePool[0];
+    setReel({ winner });
+  };
+  const reelFilms = useMemo(() => shufflePool.map((i) => ({
+    key: cards[i].film.key, poster: cards[i].film.poster, title: cards[i].film.title,
+  })), [shufflePool, cards]);
+  const chosen = useRef(false);
+  const landed = () => {
+    const w = reel ? shufflePool[reel.winner] : undefined;
+    if (w === undefined || chosen.current) return;
+    chosen.current = true;
+    setSelected(w);
+    lock(w);
   };
 
-  const lock = () => {
-    const card = cards[selected];
+  const lock = (index = selected) => {
+    const card = cards[index];
     if (!card) return;
     // Let go into darkness, then the reveal takes over.
     Animated.timing(fade, { toValue: 0, duration: 520, easing: Easing.in(Easing.quad), useNativeDriver: true })
@@ -467,15 +469,20 @@ function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; o
         onPress={() => setView((v) => (v === 'ranked' ? 'browse' : 'ranked'))}
         style={[styles.viewToggle, { top: insets.top + 6 }]} />
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
-        <HoldPill label="Lock It In" hint="Press and hold" onComplete={lock} />
+        <HoldPill label="Lock It In" hint="Press and hold" onComplete={() => lock()} />
         <View style={styles.footerRow}>
-          {pool > 1 ? (
-            <Button title="Decide for Us" icon="dice.fill" variant="glass" onPress={decide} disabled={rolling} flex haptic="tap" />
+          {shufflePool.length > 1 ? (
+            <Button title="Shuffle" icon="shuffle" variant="glass" onPress={shuffle} disabled={rolling} flex haptic="tap" />
           ) : null}
           <Button title="Start Over" variant="plain" onPress={onAgain} flex haptic="tap" />
         </View>
       </View>
       <DetailsSheet film={info} plot={info?.overview ?? null} onClose={() => setInfo(null)} />
+      {reel ? (
+        <SafeReel onFail={landed}>
+          <ShuffleReel films={reelFilms} winner={reel.winner} onDone={landed} />
+        </SafeReel>
+      ) : null}
     </Animated.View>
   );
 }
