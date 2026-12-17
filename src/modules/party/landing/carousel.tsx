@@ -54,34 +54,57 @@ async function imdbIdOf(tmdbId: number): Promise<string | null> {
   }
 }
 
+type TmdbMovie = {
+  id: number; poster_path: string | null; title?: string; release_date?: string; overview?: string; genre_ids?: number[];
+  adult?: boolean;
+};
+const POOL = 36;
+/** Height of the details block under the poster. */
+const DETAILS_H = 172;
+
+async function tmdbList(path: string, page: number): Promise<TmdbMovie[]> {
+  try {
+    const res = await fetch(`https://api.themoviedb.org/3${path}?page=${page}&api_key=${TMDB_KEY}`);
+    return res.ok ? (((await res.json()) as { results?: TmdbMovie[] }).results ?? []) : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
- * Posters for the carousel: a fresh, random pick of what's popular this week (TMDB trending) plus
- * one or two from your watchlist, different every time the Party tab opens. Your own films fill in if TMDB can't be reached.
+ * Posters for the carousel: a fresh random set of several dozen films every time the Party tab
+ * opens, enough to scrub through and find something on your own. Mostly what's popular now
+ * (random pages of this week's trending and popular), some all-time greats, and one or two
+ * from your watchlist. Your own films fill in if TMDB can't be reached.
  */
 function useCarouselFilms(): CarouselFilm[] {
   const { entries } = useLog();
-  const [trending, setTrending] = useState<CarouselFilm[] | null>(null);
+  const [pool, setPool] = useState<CarouselFilm[] | null>(null);
 
   useEffect(() => {
     if (!TMDB_KEY) return;
     let alive = true;
-    // A random page of this week's trending films, so the set itself changes too, not just the order.
-    const page = 1 + Math.floor(Math.random() * 3);
-    fetch(`https://api.themoviedb.org/3/trending/movie/week?page=${page}&api_key=${TMDB_KEY}`)
-      .then((r) => r.json())
-      .then((d: { results?: {
-        id: number; poster_path: string | null; title?: string; release_date?: string; overview?: string; genre_ids?: number[];
-      }[] }) => {
-        if (!alive) return;
-        const films = (d.results ?? []).filter((m) => m.poster_path)
-          .map((m) => ({
-            key: `tmdb:${m.id}`, tmdbId: m.id, poster: `https://image.tmdb.org/t/p/w500${m.poster_path}`,
-            title: m.title, year: m.release_date?.slice(0, 4) ?? null, overview: m.overview || null,
-            genres: (m.genre_ids ?? []).map((g) => GENRE_NAME.get(g)).filter((g): g is string => !!g),
-          }));
-        setTrending(shuffle(films).slice(0, 9));
-      })
-      .catch(() => {});
+    const pick = (max: number) => 1 + Math.floor(Math.random() * max);
+    Promise.all([
+      tmdbList('/trending/movie/week', pick(3)),
+      tmdbList('/trending/movie/week', 3 + pick(3)),
+      tmdbList('/movie/popular', pick(8)),
+      tmdbList('/movie/top_rated', pick(15)),
+    ]).then((lists) => {
+      if (!alive) return;
+      const seen = new Set<number>();
+      const films: CarouselFilm[] = [];
+      for (const m of lists.flat()) {
+        if (!m.poster_path || m.adult || seen.has(m.id)) continue;
+        seen.add(m.id);
+        films.push({
+          key: `tmdb:${m.id}`, tmdbId: m.id, poster: `https://image.tmdb.org/t/p/w500${m.poster_path}`,
+          title: m.title, year: m.release_date?.slice(0, 4) ?? null, overview: m.overview || null,
+          genres: (m.genre_ids ?? []).map((g) => GENRE_NAME.get(g)).filter((g): g is string => !!g),
+        });
+      }
+      setPool(shuffle(films).slice(0, POOL));
+    });
     return () => { alive = false; };
   }, []);
 
@@ -92,22 +115,22 @@ function useCarouselFilms(): CarouselFilm[] {
       key: e.imdbID, poster: e.poster as string, imdbID: e.imdbID, watchlist: e.status === 'watchlist',
       title: e.title, year: e.year, genres: e.genres,
     }));
-  if (trending?.length) {
+  if (pool?.length) {
     // One or two from your watchlist, slipped in among the popular films.
     const picks = mine.filter((f) => f.watchlist)
       .map((f, i) => ({ f, k: Math.sin((i + 1) * 7919 * fallbackOrder) }))
       .sort((x, y) => x.k - y.k)
       .slice(0, 2)
       .map((x) => x.f);
-    const out = trending.filter((t) => !picks.some((p) => p.key === t.key)).slice(0, 9 - picks.length);
-    picks.forEach((f, i) => out.splice(Math.min(out.length, 1 + i * 4), 0, f));
+    const out = pool.filter((t) => !picks.some((p) => p.key === t.key)).slice(0, POOL - picks.length);
+    picks.forEach((f, i) => out.splice(Math.min(out.length, 1 + i * 6), 0, f));
     return out;
   }
-  // A stable shuffle of your own films for this visit.
+  // A shuffle of your own films for this visit.
   return mine
     .map((f, i) => ({ f, k: Math.sin((i + 1) * 9301 * fallbackOrder) }))
     .sort((x, y) => x.k - y.k)
-    .slice(0, 9)
+    .slice(0, POOL)
     .map((x) => x.f);
 }
 
@@ -118,8 +141,10 @@ function useCarouselFilms(): CarouselFilm[] {
  * It drifts on its own; drag to glide through, tap a side poster to bring it in, tap the centre to open it.
  * Every frame of motion runs on the UI thread.
  */
-export function Carousel({ width, films: given, index, onCentre, onOpen, autoPlay = true, room = ROOM }: {
+export function Carousel({ width, height: maxHeight, films: given, index, onCentre, onOpen, autoPlay = true, room = ROOM }: {
   width: number;
+  /** Fit the posters and details into this height. */
+  height?: number;
   films?: CarouselFilm[];
   /** Glide to this film (e.g. "Decide for Us" spinning through). */
   index?: number;
@@ -135,7 +160,8 @@ export function Carousel({ width, films: given, index, onCentre, onOpen, autoPla
   const own = useCarouselFilms();
   const films = given ?? own;
   const n = films.length;
-  const cardW = Math.round(Math.min(width * 0.68, 300));
+  const fitH = maxHeight ? maxHeight - DETAILS_H - 24 : Infinity;
+  const cardW = Math.round(Math.max(120, Math.min(width * 0.68, 300, fitH / 1.5)));
   const cardH = Math.round(cardW * 1.5);
   const step = cardW * 0.92 + 14;
   const pos = useSharedValue(0);
@@ -143,9 +169,11 @@ export function Carousel({ width, films: given, index, onCentre, onOpen, autoPla
   const lastTouch = useRef(0);
   const [centre, setCentre] = useState(0);
 
+  // Load the posters around the centre before they slide in.
+  const near = films.length ? [-2, -1, 0, 1, 2, 3, 4].map((o) => films[(((centre + o) % n) + n) % n]?.poster).filter(Boolean).join('|') : '';
   useEffect(() => {
-    if (films.length) Image.prefetch(films.map((f) => f.poster));
-  }, [films]);
+    if (near) Image.prefetch(near.split('|'));
+  }, [near]);
 
   // Glide on by one every few seconds while nobody is touching it.
   useEffect(() => {
@@ -241,9 +269,14 @@ export function Carousel({ width, films: given, index, onCentre, onOpen, autoPla
       <GestureHandlerRootView style={{ width, height: cardH + 24 }}>
         <GestureDetector gesture={gesture}>
           <View style={{ width, height: cardH + 24, alignItems: 'center', paddingTop: 8 }}>
-            {films.map((f, i) => (
-              <Card key={f.key} film={f} index={i} count={n} pos={pos} cardW={cardW} cardH={cardH} step={step} />
-            ))}
+            {films.map((f, i) => {
+              // Only the posters near the centre are mounted, so dozens of films stay smooth.
+              let d = (((i - centre) % n) + n) % n;
+              if (d > n / 2) d -= n;
+              return Math.abs(d) <= 3
+                ? <Card key={f.key} film={f} index={i} count={n} pos={pos} cardW={cardW} cardH={cardH} step={step} />
+                : null;
+            })}
           </View>
         </GestureDetector>
       </GestureHandlerRootView>
@@ -262,7 +295,7 @@ function Details({ film, onOpen }: { film: CarouselFilm; onOpen: () => void }) {
   const summary = facts?.summary ?? film.overview ?? null;
   const moods = moodsFor(genres, facts?.runtimeMinutes, facts?.imdbRating);
   return (
-    <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={title ? `Open ${title}` : 'Open film'}>
+    <Pressable onPress={onOpen} style={{ zIndex: 1 }} accessibilityRole="button" accessibilityLabel={title ? `Open ${title}` : 'Open film'}>
       <Animated.View key={film.key} entering={FadeIn.duration(320)} style={styles.details}>
         {film.note ? <Text style={styles.note} numberOfLines={1}>{film.note.toUpperCase()}</Text> : null}
         {title ? <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{title}</Text> : null}
@@ -332,7 +365,7 @@ const styles = StyleSheet.create({
   },
   face: { borderRadius: 20, overflow: 'hidden', backgroundColor: '#161616' },
   rim: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(255,255,255,0.22)' },
-  details: { minHeight: 168, alignItems: 'center', paddingHorizontal: size.gutter + 8, paddingTop: 14, gap: 7 },
+  details: { height: DETAILS_H, alignItems: 'center', paddingHorizontal: size.gutter + 8, paddingTop: 12, gap: 6, zIndex: 1 },
   note: { fontSize: 11, fontWeight: '600', letterSpacing: 1.2, color: colors.gold },
   title: { ...type.title2, fontWeight: '700', color: colors.text, textAlign: 'center' },
   meta: { ...type.subheadline, color: colors.textSecondary },

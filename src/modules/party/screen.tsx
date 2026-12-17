@@ -1,15 +1,13 @@
-import { BlurView } from 'expo-blur';
 import { router } from 'expo-router';
-import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useState } from 'react';
 import {
-  ActionSheetIOS, ActivityIndicator, Alert, KeyboardAvoidingView, Pressable, ScrollView, Share, StyleSheet, Text, TextInput,
+  ActionSheetIOS, Alert, KeyboardAvoidingView, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput,
   useWindowDimensions, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 
-import { Button, colors, haptics, radius, size, space, type } from '@/design';
+import { Button, colors, haptics, IconButton, radius, size, space, type } from '@/design';
 import { useAccount } from '@/lib/account';
 import { createParty, joinParty } from '@/lib/party';
 import { errorText } from '@/lib/supabase';
@@ -19,42 +17,65 @@ import { Carousel } from './landing/carousel';
 const GOLD = colors.gold;
 // The tab bar floats over the page, so leave room under the last card.
 const TAB_BAR_SPACE = 80;
+/** The quiet "Swipe to browse" line under the shelf. */
+const HINT_H = 28;
 
+// The tab bar floats over the page; the buttons sit just above it.
 export function PartyScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { status, error, retry } = useAccount();
+  const [stage, setStage] = useState(0);
+  const [friendsOpen, setFriendsOpen] = useState(false);
 
+  // One screen, no scrolling: title, the shelf sized to whatever room is left, then the buttons.
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_SPACE }}
-        scrollIndicatorInsets={{ bottom: insets.bottom + TAB_BAR_SPACE }}
-        contentInsetAdjustmentBehavior="never"
-        keyboardShouldPersistTaps="handled">
-        <Spotlight width={width} />
-        <View style={{ paddingTop: insets.top + 12 }}>
-          <Hero />
-          <View style={{ marginTop: 26 }}>
-            <Carousel width={width} />
-          </View>
-          <View style={styles.body}>
-            <HostJoin />
-            <HowItWorks />
-            {status === 'ready' ? <Hub /> : null}
-            {status === 'error' ? (
-              <View style={{ gap: space.md, marginTop: space.xxl, alignItems: 'center' }}>
-                <Text style={[styles.text, { textAlign: 'center' }]}>{error ?? 'Couldn’t reach the server.'}</Text>
-                <Button title="Try Again" onPress={retry} variant="secondary" />
-              </View>
-            ) : null}
-          </View>
+    <View style={styles.screen}>
+      <Spotlight width={width} />
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title} accessibilityRole="header">Party</Text>
+          <Text style={styles.subtitle}>Find your next movie together.</Text>
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        <View style={styles.headerButtons}>
+          <IconButton icon="questionmark" onPress={explain} accessibilityLabel="How It Works" />
+          {status === 'ready' ? (
+            <IconButton icon="person.2.fill" onPress={() => setFriendsOpen(true)} accessibilityLabel="Friends" />
+          ) : null}
+        </View>
+      </View>
+      <View style={styles.stage} onLayout={(e) => setStage(e.nativeEvent.layout.height)}>
+        {stage > 0 ? <Carousel width={width} height={stage - HINT_H} /> : null}
+        <Text style={styles.hint}>Swipe to browse · Tap for details</Text>
+      </View>
+      <View style={[styles.bottom, { paddingBottom: insets.bottom + TAB_BAR_SPACE }]}>
+        {status === 'error' ? (
+          <Pressable onPress={retry} accessibilityRole="button" style={styles.errorRow}>
+            <Text style={styles.errorText} numberOfLines={1}>{error ?? 'Couldn’t reach the server.'} <Text style={{ color: colors.text }}>Try Again</Text></Text>
+          </Pressable>
+        ) : null}
+        <StartJoin />
+      </View>
+      <Modal visible={friendsOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setFriendsOpen(false)}>
+        <KeyboardAvoidingView behavior="padding" style={styles.sheet}>
+          <View style={styles.sheetTop}>
+            <Text style={styles.sheetTitle}>Friends</Text>
+            <Button title="Done" variant="plain" onPress={() => setFriendsOpen(false)} />
+          </View>
+          <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: insets.bottom + space.xl }}
+            keyboardShouldPersistTaps="handled">
+            <Hub />
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </Modal>
+    </View>
   );
 }
+
+const explain = () => {
+  haptics.tap();
+  Alert.alert('How It Works', '1. Start a party on one iPhone, or share a code so everyone joins on their own.\n\n2. Everyone swipes right on films they’d watch tonight.\n\n3. Films everyone likes become matches. Lock in the winner and enjoy the show.');
+};
 
 /** Light pouring down from above the screen. It reaches well above the top, so pulling down shows more light, not an edge. */
 function Spotlight({ width }: { width: number }) {
@@ -76,15 +97,6 @@ function Spotlight({ width }: { width: number }) {
         <Ellipse cx={width / 2} cy={h * 0.44} rx={width * 0.62} ry={h * 0.56} fill="url(#beam)" />
         <Ellipse cx={width / 2} cy={h * 0.44} rx={width * 0.16} ry={h * 0.3} fill="url(#core)" />
       </Svg>
-    </View>
-  );
-}
-
-function Hero() {
-  return (
-    <View style={styles.hero}>
-      <Text style={styles.title} accessibilityRole="header">Party</Text>
-      <Text style={styles.subtitle}>Find your next movie together.</Text>
     </View>
   );
 }
@@ -117,7 +129,7 @@ async function ensureOnline(status: string, saveName: (name: string) => Promise<
   return false;
 }
 
-function HostJoin() {
+function StartJoin() {
   const { status, saveName } = useAccount();
   const [busy, setBusy] = useState<'host' | 'join' | null>(null);
   const openParty = (id: string) => router.push({ pathname: '/room/[id]', params: { id } });
@@ -135,10 +147,10 @@ function HostJoin() {
   };
 
   const host = () => {
-    haptics.select();
+    haptics.press();
     ActionSheetIOS.showActionSheetWithOptions(
       {
-        title: 'Host a Party',
+        title: 'Start a Party',
         message: 'Pass one iPhone around, or everyone swipes on their own phone.',
         options: ['One iPhone', 'Everyone’s Phones', 'Cancel'],
         cancelButtonIndex: 2,
@@ -151,7 +163,7 @@ function HostJoin() {
   };
 
   const join = async () => {
-    haptics.select();
+    haptics.press();
     if (!(await ensureOnline(status, saveName))) return;
     Alert.prompt('Join a Party', 'Enter the 4-letter code from the host.', [
       { text: 'Cancel', style: 'cancel' },
@@ -175,45 +187,8 @@ function HostJoin() {
 
   return (
     <View style={styles.actions}>
-      <Pressable onPress={host} disabled={!!busy} accessibilityRole="button" accessibilityLabel="Host Party"
-        style={({ pressed }) => [styles.action, styles.hostAction, pressed && styles.pressed]}>
-        {busy === 'host' ? <ActivityIndicator color="#111" /> : <SymbolView name="person.3" size={26} weight="regular" tintColor="#111" />}
-        <Text style={[styles.actionText, { color: '#111' }]}>Host Party</Text>
-      </Pressable>
-      <Pressable onPress={join} disabled={!!busy} accessibilityRole="button" accessibilityLabel="Join Party"
-        style={({ pressed }) => [styles.action, styles.joinAction, pressed && styles.pressed]}>
-        <BlurView intensity={30} tint="systemChromeMaterialDark" style={StyleSheet.absoluteFill} />
-        {busy === 'join' ? <ActivityIndicator color={colors.text} /> : <SymbolView name="rectangle.portrait.and.arrow.right" size={24} weight="regular" tintColor={colors.text} />}
-        <Text style={styles.actionText}>Join Party</Text>
-      </Pressable>
-    </View>
-  );
-}
-
-function HowItWorks() {
-  const explain = () =>
-    Alert.alert('How It Works', '1. Host a party on one iPhone, or share a code so everyone joins on their own.\n\n2. Everyone swipes right on films they’d watch tonight.\n\n3. Films everyone likes become matches. Lock in the winner and enjoy the show.');
-  const steps: { symbol: SFSymbol; label: string }[] = [
-    { symbol: 'person.3', label: 'Pick with\nfriends' },
-    { symbol: 'hand.tap', label: 'Swipe &\nvote' },
-    { symbol: 'star', label: 'Find\nthe one' },
-  ];
-  return (
-    <View style={{ marginTop: 34 }}>
-      <Pressable onPress={explain} style={styles.howHeader} accessibilityRole="button" hitSlop={8}>
-        <View style={styles.howLine} />
-        <Text style={styles.howTitle}>HOW IT WORKS</Text>
-        <SymbolView name="chevron.right" size={11} weight="semibold" tintColor={colors.textSecondary} />
-        <View style={styles.howLine} />
-      </Pressable>
-      <View style={styles.howRow}>
-        {steps.map((step, i) => (
-          <View key={step.label} style={[styles.howStep, i > 0 && styles.howDivider]}>
-            <SymbolView name={step.symbol} size={26} weight="light" tintColor={colors.text} />
-            <Text style={styles.howLabel}>{step.label}</Text>
-          </View>
-        ))}
-      </View>
+      <Button title="Start Party" icon="popcorn.fill" onPress={host} busy={busy === 'host'} disabled={!!busy} flex haptic={null} />
+      <Button title="Join" icon="ticket.fill" variant="glass" onPress={join} busy={busy === 'join'} disabled={!!busy} flex haptic={null} />
     </View>
   );
 }
@@ -256,7 +231,6 @@ function Hub() {
 
   return (
     <>
-      <Text style={styles.section}>Friends</Text>
       <View style={styles.card}>
         <View style={styles.codeRow}>
           <View style={{ flex: 1 }}>
@@ -315,11 +289,20 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#050505' },
   spot: { position: 'absolute', left: 0 },
   // Same place and size as the My Movies title, so every tab opens the same way.
-  hero: { paddingHorizontal: size.gutter, gap: 2 },
+  header: { zIndex: 2, flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: size.gutter, gap: space.md },
+  headerButtons: { flexDirection: 'row', gap: space.sm, paddingTop: 4 },
+  stage: { flex: 1, justifyContent: 'center', marginTop: space.md },
+  hint: { height: HINT_H, textAlign: 'center', ...type.footnote, color: colors.textTertiary },
+  bottom: { paddingHorizontal: size.gutter, paddingTop: space.sm, gap: space.sm },
+  errorRow: { alignItems: 'center' },
+  errorText: { ...type.footnote, color: colors.textSecondary },
+  sheet: { flex: 1, backgroundColor: '#1C1C1E' },
+  sheetTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xl, paddingTop: space.lg },
+  sheetTitle: { ...type.title2, color: colors.text },
   title: type.largeTitle,
   subtitle: type.subheadline,
   body: { paddingHorizontal: space.xl },
-  actions: { flexDirection: 'row', gap: 12, marginTop: 22 },
+  actions: { flexDirection: 'row', gap: 12 },
   action: {
     flex: 1, height: 84, borderRadius: 28, alignItems: 'center', justifyContent: 'center', gap: 6, overflow: 'hidden',
   },
