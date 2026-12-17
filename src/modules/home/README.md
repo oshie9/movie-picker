@@ -45,10 +45,19 @@ Owns the **Home** tab, Apple TV style:
    breaks ties.
 4. Anything you have logged is removed from the rows.
 
+## Inspiration pool
+
+`catalog.ts` holds the row pool: Because You Loved (one per favourite), 16 theme worlds, decades,
+countries, and the core rows. Each open draws 8–10 by weight with per-group limits
+(`GROUP_LIMIT`); drawn rows load lazily with a skeleton. Also on Discover: the weekly Spotlight
+(`spotlight.tsx`), Explore doors (`doors.tsx`, See All id `door:<id>`) and Surprise Me
+(`surprise.tsx`, a top-rated film outside your usual genres).
+
 ## Data
 
 - TMDB calls live in `tmdb.ts`. Saved on the device under keys starting `home:` (id lookups forever,
   related lists 3 days, trending 1 day), so Home opens instantly after the first load.
+  Discover/keyword/credits calls go through the shared `cachedJson` (stale-while-revalidate).
 - Reads the shared log (`@/lib/store`) and OMDb (`getFilm` in `@/lib/api`); the only write is the
   banner's + Watchlist button, through the shared `update`.
 

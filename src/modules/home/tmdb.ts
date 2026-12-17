@@ -1,5 +1,7 @@
 import Storage from 'expo-sqlite/kv-store';
 
+import { cachedJson } from '@/design';
+
 /**
  * Small TMDB client for the Home module. Reads the same EXPO_PUBLIC_TMDB_KEY as the rest of the app.
  * Everything it saves on the device uses keys starting `home:`.
@@ -44,23 +46,35 @@ async function get<T>(path: string, params: Record<string, string> = {}): Promis
   }
 }
 
+/** Parsed copies of what is on disk, so each key is read and parsed at most once per app run. */
+const mem = new Map<string, { at: number; value: unknown } | null>();
+
 function readCache<T>(key: string, maxAge: number): T | undefined {
-  try {
-    const raw = Storage.getItemSync(key);
-    if (!raw) return undefined;
-    const { at, value } = JSON.parse(raw) as { at: number; value: T };
-    return Date.now() - at < maxAge ? value : undefined;
-  } catch {
-    return undefined;
+  let entry = mem.get(key);
+  if (entry === undefined) {
+    try {
+      const raw = Storage.getItemSync(key);
+      entry = raw ? (JSON.parse(raw) as { at: number; value: unknown }) : null;
+    } catch {
+      entry = null;
+    }
+    mem.set(key, entry);
   }
+  return entry && Date.now() - entry.at < maxAge ? (entry.value as T) : undefined;
 }
 
 function writeCache(key: string, value: unknown) {
-  try {
-    Storage.setItemSync(key, JSON.stringify({ at: Date.now(), value }));
-  } catch {
-    // A full or broken cache only costs a refetch.
-  }
+  const entry = { at: Date.now(), value };
+  mem.set(key, entry);
+  // Written in the background so the UI thread never waits on storage.
+  Storage.setItem(key, JSON.stringify(entry)).catch(() => {});
+}
+
+/** TMDB GET through the shared stale-while-revalidate cache. */
+function cachedGet<T>(path: string, params: Record<string, string>, fresh: number): Promise<T | null> {
+  if (!TMDB_KEY) return Promise.resolve(null);
+  const qs = new URLSearchParams({ ...params, api_key: TMDB_KEY });
+  return cachedJson<T>(`${TMDB_URL}${path}?${qs}`, { fresh });
 }
 
 type RawMovie = {
@@ -174,18 +188,59 @@ export async function titleLogo(tmdbId: number): Promise<TitleLogo | null> {
   return logo;
 }
 
-export type Person = { id: number; name: string };
+export type Person = { id: number; name: string; photo?: string | null };
 
-/** A film's directors. Saved for 30 days. */
-export async function directorsOf(tmdbId: number): Promise<Person[]> {
-  const key = `home:directors:v1:${tmdbId}`;
-  const cached = readCache<Person[]>(key, 30 * DAY);
+/** A film's directors and top-billed cast. Saved for 30 days. */
+export async function creditsOf(tmdbId: number): Promise<{ directors: Person[]; cast: Person[] }> {
+  const key = `home:credits:v1:${tmdbId}`;
+  const cached = readCache<{ directors: Person[]; cast: Person[] }>(key, 30 * DAY);
   if (cached) return cached;
-  const data = await get<{ crew?: { id: number; name: string; job: string }[] }>(`/movie/${tmdbId}/credits`);
-  if (!data) return [];
-  const people = (data.crew ?? []).filter((c) => c.job === 'Director').map((c) => ({ id: c.id, name: c.name }));
-  writeCache(key, people);
-  return people;
+  type P = { id: number; name: string; job?: string; profile_path?: string | null };
+  const data = await get<{ crew?: P[]; cast?: P[] }>(`/movie/${tmdbId}/credits`);
+  if (!data) return { directors: [], cast: [] };
+  const person = (c: P): Person => ({ id: c.id, name: c.name, photo: c.profile_path ? `${TMDB_IMG}/w185${c.profile_path}` : null });
+  const credits = {
+    directors: (data.crew ?? []).filter((c) => c.job === 'Director').map(person),
+    cast: (data.cast ?? []).slice(0, 4).map(person),
+  };
+  writeCache(key, credits);
+  return credits;
+}
+
+/** A film's directors. */
+export async function directorsOf(tmdbId: number): Promise<Person[]> {
+  return (await creditsOf(tmdbId)).directors;
+}
+
+/** Films a person acted in, most popular first (cached 7 days). */
+export async function actedIn(personId: number): Promise<TmdbFilm[]> {
+  const data = await cachedGet<{ cast?: (RawMovie & { popularity?: number; order?: number })[] }>(`/person/${personId}/movie_credits`, {}, 7 * DAY);
+  const seen = new Set<number>();
+  return (data?.cast ?? [])
+    .filter((m) => usable(m) && (m.order ?? 99) < 8 && !seen.has(m.id) && !!seen.add(m.id))
+    .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))
+    .map(toFilm);
+}
+
+/**
+ * TMDB discover, through the shared cache (fresh 7 days). Fetches `pages` pages and merges them,
+ * so Discover has a big pool to shuffle from.
+ */
+export async function discoverFilms(params: Record<string, string>, pages = [1, 2]): Promise<TmdbFilm[]> {
+  const results = await Promise.all(pages.map((page) =>
+    cachedGet<{ results?: RawMovie[] }>('/discover/movie', { include_adult: 'false', ...params, page: String(page) }, 7 * DAY)));
+  const seen = new Set<number>();
+  return results.flatMap((r) => r?.results ?? []).filter((m) => usable(m) && !seen.has(m.id) && !!seen.add(m.id)).map(toFilm);
+}
+
+/** TMDB keyword ids for keyword names (exact match), cached for 90 days. */
+export async function keywordIds(names: string[]): Promise<number[]> {
+  const ids = await Promise.all(names.map(async (name) => {
+    const data = await cachedGet<{ results?: { id: number; name: string }[] }>('/search/keyword', { query: name }, 90 * DAY);
+    const list = data?.results ?? [];
+    return (list.find((k) => k.name.toLowerCase() === name.toLowerCase()) ?? list[0])?.id ?? null;
+  }));
+  return ids.filter((id): id is number => id != null);
 }
 
 /** Films a person directed, most popular first. Saved for 7 days. */
@@ -247,4 +302,5 @@ export async function hiddenGems(genreIds: number[]): Promise<TmdbFilm[]> {
 }
 
 /** TMDB genre name to id, for discover queries. */
+export const GENRE_NAMES: Record<number, string> = GENRES;
 export const GENRE_IDS: Record<string, number> = Object.fromEntries(Object.entries(GENRES).map(([id, name]) => [name, Number(id)]));

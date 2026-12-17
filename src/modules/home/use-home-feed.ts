@@ -5,9 +5,10 @@ import type { LogEntry } from '@/lib/types';
 
 import { eveningKey, readSeen, readTonight, saveTonight, seenPenalty, useHidden } from './memory';
 import { matchesMood, type Mood } from './moods';
-import { becauseRowSeeds, filmKey, pickSeeds, rankRecommendations, tasteWeight, type Recommendation } from './recommend';
+import { filmKey, pickSeeds, rankRecommendations, tasteWeight, type Recommendation } from './recommend';
+import { candidates, GROUP_LIMIT, type Candidate } from './catalog';
 import {
-  directedBy, directorsOf, GENRE_IDS, hasTmdbKey, hiddenGems, newReleases, relatedTo, tmdbIdFor, trendingFilms,
+  actedIn, creditsOf, directedBy, GENRE_IDS, hasTmdbKey, hiddenGems, newReleases, relatedTo, tmdbIdFor, trendingFilms,
   type Person, type TmdbFilm,
 } from './tmdb';
 import { hash, rng, weightedShuffle } from './shuffle';
@@ -26,14 +27,25 @@ export type FeedRow = {
   films: FeedFilm[];
   /** How to caption each poster. */
   caption: 'because' | 'year';
+  /** Still loading: show a skeleton shelf. */
+  pending?: boolean;
 };
+
+export type Spotlight = { person: Person; role: 'director' | 'actor'; lovedTitles: string[]; films: FeedFilm[] };
+
+/** What Discover shows, in order. Strings mark sections the screen draws itself. */
+export type FeedItem = FeedRow | 'watchlist' | 'spotlight' | 'doors';
 
 export type HomeFeed = {
   loading: boolean;
   /** For You Tonight: one big pick, and why. */
   hero: { film: FeedFilm; reason: string } | null;
-  /** Rows in display order. `watchlist` marks where Your Watchlist goes. */
-  rows: (FeedRow | 'watchlist')[];
+  /** Rows and sections in display order. */
+  rows: FeedItem[];
+  /** This week's director or actor. */
+  spotlight: Spotlight | null;
+  /** Your favourite genres (TMDB ids), for Surprise Me. */
+  tasteGenreIds: number[];
   /** Every recommended film on screen, to remember as seen. */
   shownIds: number[];
 };
@@ -41,6 +53,10 @@ export type HomeFeed = {
 /** Rows shown on Home, kept so the See All page can show the full list without refetching. */
 const rowsById = new Map<string, FeedRow>();
 export const getFeedRow = (id: string) => rowsById.get(id);
+/** A row's full name for Party and See All: "Because you loved X", "Best of the 90s", or the title. */
+export const rowName = (row: Pick<FeedRow, 'title' | 'eyebrow' | 'id'>) =>
+  row.id.startsWith('because-') ? `Because you loved ${row.title}`
+    : row.eyebrow === 'BEST OF THE' ? `Best of the ${row.title}` : row.title;
 
 const ROW_LENGTH = 20;
 /** A row needs at least this many films to be worth showing. */
@@ -75,6 +91,7 @@ type Fetched = {
   related: Map<string, TmdbFilm[]>;
   seedTmdbIds: Set<number>;
   director: { person: Person; films: TmdbFilm[] } | null;
+  spotlight: { person: Person; role: 'director' | 'actor'; lovedTitles: string[]; films: TmdbFilm[] } | null;
 };
 
 /**
@@ -123,26 +140,80 @@ export function useHomeFeed(mood: Mood | null, seed: number): HomeFeed {
         return { imdbID, tmdbId, films: tmdbId ? await relatedTo(tmdbId) : [] };
       }));
       // Favourite director: whoever directed the most of the films you rated highest.
+      // Spotlight: a director or lead actor from your favourites, a new one each week.
       const liked = results.filter((r) => r.tmdbId != null && (weightById.get(r.imdbID) ?? 0) > 0);
-      const credits = await Promise.all(liked.map(async (r) => ({ weight: weightById.get(r.imdbID) ?? 0, people: await directorsOf(r.tmdbId!) })));
-      const score = new Map<number, { person: Person; score: number }>();
-      for (const { weight, people } of credits) {
-        for (const p of people) score.set(p.id, { person: p, score: (score.get(p.id)?.score ?? 0) + weight });
+      const titleById = new Map(seeds.map((x) => [x.entry.imdbID, x.entry.title]));
+      const credits = await Promise.all(liked.map(async (r) => ({ imdbID: r.imdbID, weight: weightById.get(r.imdbID) ?? 0, ...(await creditsOf(r.tmdbId!)) })));
+      type Scored = { person: Person; score: number; role: 'director' | 'actor'; titles: string[] };
+      const dirScore = new Map<number, Scored>();
+      const people = new Map<string, Scored>();
+      for (const c of credits) {
+        const title = titleById.get(c.imdbID) ?? '';
+        for (const p of c.directors) {
+          const d = dirScore.get(p.id) ?? { person: p, score: 0, role: 'director' as const, titles: [] };
+          d.score += c.weight; d.titles.push(title); dirScore.set(p.id, d);
+        }
+        for (const [role, list] of [['director', c.directors], ['actor', c.cast.slice(0, 3)]] as const) {
+          for (const p of list) {
+            const k = `${role}:${p.id}`;
+            const x = people.get(k) ?? { person: p, score: 0, role, titles: [] };
+            x.score += c.weight; if (!x.titles.includes(title)) x.titles.push(title); people.set(k, x);
+          }
+        }
       }
-      const best = [...score.values()].sort((a, b) => b.score - a.score)[0];
+      const best = [...dirScore.values()].sort((a, b) => b.score - a.score)[0];
       const director = best ? { person: best.person, films: await directedBy(best.person.id) } : null;
+      const ranked = [...people.values()].sort((a, b) => b.score - a.score).slice(0, 8);
+      const week = Math.floor(Date.now() / (7 * 24 * 60 * 60 * 1000));
+      const pickP = ranked.length ? ranked[week % ranked.length] : null;
+      const spotlight = pickP
+        ? { person: pickP.person, role: pickP.role, lovedTitles: pickP.titles.slice(0, 2),
+            films: pickP.role === 'director' ? await directedBy(pickP.person.id) : await actedIn(pickP.person.id) }
+        : null;
       if (cancelled) return;
       setFetched({
         key: seedKey,
         related: new Map(results.map((r) => [r.imdbID, r.films])),
         seedTmdbIds: new Set(results.map((r) => r.tmdbId).filter((id): id is number => id != null)),
         director,
+        spotlight,
       });
     })();
     return () => { cancelled = true; };
     // seeds is derived from seedKey's entries; refetch only when the seed films change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seedKey]);
+
+  // Draw this open's rows: 8 to 10 from the whole catalog, weighted, a few of each kind at most.
+  const drawn = useMemo<Candidate[]>(() => {
+    const random = rng(seed ^ 0xd15c0);
+    const count = 8 + Math.floor(random() * 3);
+    const used: Partial<Record<Candidate['group'], number>> = {};
+    const out: Candidate[] = [];
+    for (const c of weightedShuffle(candidates(entries, genreKey ? genreKey.split('-').map(Number) : []), (c) => c.weight, random)) {
+      if (out.length >= count) break;
+      if ((used[c.group] ?? 0) >= GROUP_LIMIT[c.group]) continue;
+      used[c.group] = (used[c.group] ?? 0) + 1;
+      out.push(c);
+    }
+    return out;
+    // A new draw only on a new seed (open or refresh), or when your log's favourites change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seed, seedKey, genreKey]);
+
+  // Fetch only the drawn rows that need it (cached, so repeat draws are instant).
+  const [extra, setExtra] = useState<Record<string, TmdbFilm[]>>({});
+  const drawnKey = drawn.map((c) => c.id).join(',');
+  useEffect(() => {
+    if (!hasTmdbKey()) return;
+    let cancelled = false;
+    for (const c of drawn) {
+      if (!c.load || extra[c.id]) continue;
+      c.load().then((films) => !cancelled && setExtra((prev) => ({ ...prev, [c.id]: films })));
+    }
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawnKey]);
 
   const feed = useMemo<HomeFeed>(() => {
     const ready = fetched?.key === seedKey;
@@ -179,7 +250,8 @@ export function useHomeFeed(mood: Mood | null, seed: number): HomeFeed {
     );
     let outsideAt = 0;
 
-    const rows: (FeedRow | 'watchlist')[] = [];
+    const rows: FeedItem[] = [];
+    const pendingRow = (id: string, title: string, eyebrow?: string) => { rows.push({ id, title, eyebrow, films: [], caption: 'year', pending: true }); };
     const used = new Set<number>(pick ? [pick.tmdbId] : []);
     const add = (row: Omit<FeedRow, 'films'>, films: FeedFilm[], opts: { dedupe?: boolean; mix?: boolean } = {}) => {
       // Best matches weigh most, recently shown films a quarter as much; a new seed gives a new order.
@@ -208,36 +280,59 @@ export function useHomeFeed(mood: Mood | null, seed: number): HomeFeed {
 
     add({ id: 'top-picks', title: 'Top Picks for You', caption: 'because' }, ranked.filter(fresh), { dedupe: true, mix: true });
 
-    const becauseSeeds = ready ? becauseRowSeeds(seeds) : [];
-    const becauseRow = (entry: LogEntry) =>
-      add({ id: `because-${entry.imdbID}`, eyebrow: 'BECAUSE YOU WATCHED', title: entry.title, caption: 'year' },
-        (fetched?.related.get(entry.imdbID) ?? []).filter(fresh), { mix: true });
-    if (becauseSeeds[0]) becauseRow(becauseSeeds[0]);
+    // Core rows that may be drawn.
+    const core: Record<string, () => void> = {
+      'hidden-gems': () => {
+        if (gems?.key !== genreKey) return pendingRow('hidden-gems', 'Hidden Gems for You');
+        const personal = ranked.filter((f) => fresh(f) && f.voteCount < 3000 && f.voteAverage >= 7);
+        const ids = new Set(personal.map((f) => f.tmdbId));
+        add({ id: 'hidden-gems', title: 'Hidden Gems for You', caption: 'year' },
+          [...personal, ...gems.films.filter((f) => fresh(f) && !ids.has(f.tmdbId))]);
+      },
+      director: () => {
+        if (!ready) return pendingRow('director', 'Your Favourite Director');
+        if (fetched.director) {
+          add({ id: 'director', eyebrow: 'YOUR FAVOURITE DIRECTOR', title: fetched.director.person.name, caption: 'year' },
+            fetched.director.films.filter(fresh));
+        }
+      },
+      trending: () => trending
+        ? add({ id: 'trending', title: 'Trending This Week', caption: 'year' }, trending.filter(fresh))
+        : pendingRow('trending', 'Trending This Week'),
+      'new-releases': () => add({ id: 'new-releases', title: 'New Releases', caption: 'year' }, releases.filter(fresh)),
+    };
+    const drawnRow = (c: Candidate) => {
+      if (core[c.id]) return core[c.id]();
+      const films = extra[c.id];
+      if (!films) return pendingRow(c.id, c.title, c.eyebrow);
+      add({ id: c.id, title: c.title, eyebrow: c.eyebrow, caption: 'year' }, films.filter(fresh), { mix: c.group === 'because' });
+    };
 
-    rows.push('watchlist');
+    // Layout: Top Picks, a drawn row, your Watchlist, a drawn row, Spotlight, two rows, the doors, the rest.
+    drawn.forEach((c, i) => {
+      if (i === 1) rows.push('watchlist');
+      if (i === 2) rows.push('spotlight');
+      if (i === 4) rows.push('doors');
+      drawnRow(c);
+    });
+    if (!rows.includes('watchlist')) rows.push('watchlist');
+    if (!rows.includes('spotlight')) rows.push('spotlight');
+    if (!rows.includes('doors')) rows.push('doors');
 
-    if (gems?.key === genreKey) {
-      // Personal picks that few people know first, then gems in your favourite genres.
-      const personal = ranked.filter((f) => fresh(f) && f.voteCount < 3000 && f.voteAverage >= 7);
-      const ids = new Set(personal.map((f) => f.tmdbId));
-      add({ id: 'hidden-gems', title: 'Hidden Gems for You', caption: 'year' },
-        [...personal, ...gems.films.filter((f) => fresh(f) && !ids.has(f.tmdbId))]);
-    }
-    if (ready && fetched.director) {
-      add({ id: 'director', eyebrow: 'YOUR FAVOURITE DIRECTOR', title: fetched.director.person.name, caption: 'year' },
-        fetched.director.films.filter(fresh));
-    }
-    if (trending) add({ id: 'trending', title: 'Trending This Week', caption: 'year' }, trending.filter(fresh));
-    add({ id: 'new-releases', title: 'New Releases', caption: 'year' }, releases.filter(fresh));
-    for (const entry of becauseSeeds.slice(1)) becauseRow(entry);
+    const sp = ready ? fetched.spotlight : null;
+    const spotlight: Spotlight | null = sp
+      ? { ...sp, films: weightedShuffle(sp.films.filter(fresh), (_, i) => Math.exp(-i / 10), rng(seed ^ 0x5b07)).slice(0, ROW_LENGTH) }
+      : null;
 
     return {
       loading: hasTmdbKey() && (seedKey ? !ready : trending === null),
       hero: pick ? { film: pick, reason } : null,
       rows,
-      shownIds: rows.flatMap((r) => (r === 'watchlist' ? [] : r.films.slice(0, 8).map((f) => f.tmdbId))),
+      spotlight: spotlight && spotlight.films.length >= MIN_ROW ? spotlight : null,
+      tasteGenreIds: genreKey ? genreKey.split('-').map(Number) : [],
+      shownIds: rows.flatMap((r) => (typeof r === 'string' ? [] : r.films.slice(0, 8).map((f) => f.tmdbId))),
     };
-  }, [entries, seeds, seedKey, fetched, trending, releases, gems, genreKey, tasteGenres, mood, hiddenList, seen, seed]);
+  }, [entries, seeds, seedKey, fetched, trending, releases, gems, genreKey, tasteGenres, mood, hiddenList, seen, seed, drawn, extra]);
 
   // Remember tonight's pick once it is a real recommendation (not while a mood filters it).
   const heroId = feed.hero?.film.tmdbId;
