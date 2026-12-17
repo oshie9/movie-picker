@@ -16,7 +16,7 @@ function load(): Log {
   }
 }
 
-type Patch = Partial<Pick<LogEntry, 'status' | 'rating' | 'favorite'>>;
+type Patch = Partial<Pick<LogEntry, 'status' | 'rating' | 'favorite' | 'details'>>;
 
 type Ctx = {
   entries: LogEntry[];
@@ -58,6 +58,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
         rating: prev?.rating ?? null,
         favorite: prev?.favorite ?? false,
         review: prev?.review ?? null,
+        details: prev?.details ?? null,
         ...patch,
         status,
         updatedAt: now,
@@ -80,6 +81,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
         rating: prev?.rating ?? null,
         favorite: prev?.favorite ?? false,
         review: prev?.review ?? null,
+        details: prev?.details ?? null,
         status: 'watched',
         updatedAt: now,
         watchedAt: viewings[0],

@@ -16,10 +16,12 @@ export type FilmPageSettings = {
   slideHaptics: boolean;
   /** Release pulse, "Logged" check and the 5 star shimmer. */
   ratingEffects: boolean;
+  /** "Rate the details" sliders that blend into the stars. */
+  ratingDetails: boolean;
 };
 
 export const DEFAULT_FILM_PAGE_SETTINGS: FilmPageSettings = {
-  trailer: true, castCrew: true, stills: true, slideToRate: true, slideHaptics: true, ratingEffects: true,
+  trailer: true, castCrew: true, stills: true, slideToRate: true, slideHaptics: true, ratingEffects: true, ratingDetails: true,
 };
 
 const KEY = 'film-page:settings:v1';

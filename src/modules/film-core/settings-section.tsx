@@ -10,6 +10,7 @@ const ROWS: { key: keyof FilmPageSettings; label: string; hint?: string }[] = [
   { key: 'stills', label: 'Stills Gallery' },
   { key: 'slideToRate', label: 'Slide to Rate', hint: 'Drag across the stars. Tapping always works.' },
   { key: 'slideHaptics', label: 'Haptic Ticks While Sliding' },
+  { key: 'ratingDetails', label: 'Rate the Details', hint: 'Story, Acting, Cinematography and Sound sliders' },
   { key: 'ratingEffects', label: 'Rating Animations', hint: 'Release pulse and the 5 star shimmer' },
 ];
 
