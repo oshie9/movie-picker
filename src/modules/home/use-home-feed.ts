@@ -109,6 +109,14 @@ export function useHomeFeed(mood: Mood | null, seed: number): HomeFeed {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const seen = useMemo(() => readSeen(), [seed]);
 
+  // Films logged before this open are skipped when rows are drawn. Frozen per open so a quick action
+  // (Seen It, Watchlist) never makes the poster you just touched vanish.
+  const openKeys = useMemo(() => ({
+    watchedKeys: new Set(entries.filter((e) => e.status === 'watched').map((e) => filmKey(e.title, e.year))),
+    allKeys: new Set(entries.map((e) => filmKey(e.title, e.year))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [seed]);
+
   const [fetched, setFetched] = useState<Fetched | null>(null);
   const [trending, setTrending] = useState<TmdbFilm[] | null>(null);
   const [releases, setReleases] = useState<TmdbFilm[]>([]);
@@ -219,8 +227,7 @@ export function useHomeFeed(mood: Mood | null, seed: number): HomeFeed {
     const ready = fetched?.key === seedKey;
     const now = seed; // the time this set was opened
     const hidden = new Set(hiddenList);
-    const watchedKeys = new Set(entries.filter((e) => e.status === 'watched').map((e) => filmKey(e.title, e.year)));
-    const allKeys = new Set(entries.map((e) => filmKey(e.title, e.year)));
+    const { watchedKeys, allKeys } = openKeys;
     const seedTmdbIds = fetched?.seedTmdbIds ?? new Set<number>();
     const fits = (f: TmdbFilm) => !hidden.has(f.tmdbId) && matchesMood(f.genres, mood);
     const fresh = (f: TmdbFilm) => fits(f) && !allKeys.has(filmKey(f.title, f.year)) && !seedTmdbIds.has(f.tmdbId);
@@ -332,7 +339,7 @@ export function useHomeFeed(mood: Mood | null, seed: number): HomeFeed {
       tasteGenreIds: genreKey ? genreKey.split('-').map(Number) : [],
       shownIds: rows.flatMap((r) => (typeof r === 'string' ? [] : r.films.slice(0, 8).map((f) => f.tmdbId))),
     };
-  }, [entries, seeds, seedKey, fetched, trending, releases, gems, genreKey, tasteGenres, mood, hiddenList, seen, seed, drawn, extra]);
+  }, [seeds, seedKey, fetched, trending, releases, gems, genreKey, tasteGenres, mood, hiddenList, seen, seed, drawn, extra, openKeys]);
 
   // Remember tonight's pick once it is a real recommendation (not while a mood filters it).
   const heroId = feed.hero?.film.tmdbId;

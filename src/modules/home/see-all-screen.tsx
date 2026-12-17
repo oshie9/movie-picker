@@ -47,7 +47,7 @@ function RowGrid() {
           columnWrapperStyle={{ gap: space.md }}
           keyExtractor={(f) => String(f.tmdbId)}
           renderItem={({ item }) => (
-            <Poster tmdbId={item.tmdbId} title={item.title} poster={item.poster} width={tile}
+            <Poster tmdbId={item.tmdbId} title={item.title} year={item.year} poster={item.poster} width={tile}
               caption={item.outside ? 'Something different' : row.caption === 'because' && item.because ? `Like ${item.because.title}` : item.year}
               onLongPress={menu ? () => menu.open(item) : undefined} />
           )}

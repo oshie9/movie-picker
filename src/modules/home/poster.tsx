@@ -12,6 +12,7 @@ type Props = {
   title: string;
   poster: string | null;
   width: number;
+  year?: string;
   caption?: string;
   captionColor?: string;
   /** Logged films already know their IMDb id. */
@@ -23,7 +24,7 @@ type Props = {
 };
 
 /** A 2:3 poster that opens the film page. Memoised so long rows don't re-render every poster. */
-export const Poster = memo(function Poster({ title, poster, width, caption, captionColor, imdbID, tmdbId, onLongPress }: Props) {
+export const Poster = memo(function Poster({ title, poster, width, year, caption, captionColor, imdbID, tmdbId, onLongPress }: Props) {
   const router = useRouter();
   const [opening, setOpening] = useState(false);
 
@@ -46,7 +47,7 @@ export const Poster = memo(function Poster({ title, poster, width, caption, capt
         ) : (
           <Text style={styles.fallback} numberOfLines={3}>{title}</Text>
         )}
-        <WatchedMark imdbID={imdbID} title={title} />
+        <WatchedMark imdbID={imdbID} title={title} year={year} />
         {opening ? (
           <View style={styles.busy}><ActivityIndicator color={colors.text} /></View>
         ) : null}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { useLog } from '@/lib/store';
 
@@ -24,9 +24,13 @@ export function MoreLikeThis({ imdbID }: { imdbID: string }) {
     return () => { cancelled = true; };
   }, [imdbID]);
 
-  if (films?.id !== imdbID) return null;
-  const watched = new Set(entries.filter((e) => e.status === 'watched').map((e) => filmKey(e.title, e.year)));
-  const list = films.list.filter((f) => !watched.has(filmKey(f.title, f.year))).slice(0, 20);
-  if (!list.length) return null;
+  // Filtered once when the list loads, so a film you just marked doesn't vanish from under your finger.
+  const list = useMemo(() => {
+    if (films?.id !== imdbID) return [];
+    const watched = new Set(entries.filter((e) => e.status === 'watched').map((e) => filmKey(e.title, e.year)));
+    return films.list.filter((f) => !watched.has(filmKey(f.title, f.year))).slice(0, 20);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [films, imdbID]);
+  if (films?.id !== imdbID || !list.length) return null;
   return <FeedShelf row={{ id: `related-${imdbID}`, title: 'More Like This', films: list, caption: 'year' }} seeAll={false} />;
 }
