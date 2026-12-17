@@ -16,6 +16,10 @@ colours, springs or haptics.
 | `ListGroup`, `ListRow` | iOS inset-grouped lists and rows (search results, settings, setup). |
 | `SectionHeader` | Row titles with eyebrow and amber See All. |
 | `AmbientGlow` | Blurred artwork light behind a page. |
+| `RatingsRow`, `ImdbBadge`, `TomatoIcon` | IMDb badge + score, RT Critics tomato + %. |
+| `cachedJson`, `useCachedJson` | Stale-while-revalidate cache for TMDB/OMDb GETs: memory, then phone storage (`cache:` keys), then network; dedupes in-flight requests; strips api keys from storage keys. |
+| `imageCache`, `prefetchImages` | `cachePolicy={imageCache}` on expo-image; prefetch posters about to show. |
+| `Skeleton`, `SkeletonText`, `SkeletonPoster`, `SkeletonShelf`, `FadeInContent` | Breathing grey placeholders instead of spinners; fade real content in. |
 
 Rules of thumb: one `primary` or `accent` button per screen; film titles use `TitleArt` from
 `@/modules/home` (official logo, SF Pro fallback); dark ground is `colors.background`, cinematic
