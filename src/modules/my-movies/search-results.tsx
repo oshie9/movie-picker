@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Button, colors, FadeInContent, imageCache, prefetchImages, PressableScale, size, Skeleton, space, type } from '@/design';
+import { Button, colors, FadeInContent, imageCache, prefetchImages, PressableScale, size, Skeleton, space, type, WatchedMark } from '@/design';
 import { starString, useLog } from '@/lib/store';
 import type { LogEntry, SearchResult } from '@/lib/types';
 import { isOfflineError, peekSearch, searchFilms } from '@/modules/search';
@@ -80,6 +80,7 @@ export function SearchResults({ query }: { query: string }) {
             >
               <View style={styles.thumb}>
                 {item.poster ? <Image source={sized(item.poster, 56)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} cachePolicy={imageCache} recyclingKey={item.imdbID} /> : null}
+                <WatchedMark imdbID={item.imdbID} size={14} />
               </View>
               <View style={styles.text}>
                 <Text style={type.headline} numberOfLines={2}>{item.title}</Text>

@@ -9,7 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { colors, haptics, imageCache, prefetchImages, RatingsRow, size, Skeleton, type } from '@/design';
+import { colors, haptics, imageCache, prefetchImages, RatingsRow, size, Skeleton, type, WatchedMark } from '@/design';
 import { useLog } from '@/lib/store';
 
 import { MoodPills, moodsFor, runtimeText, useFilmFacts } from '../film-facts';
@@ -379,6 +379,7 @@ function Card({ film, index, count, pos, cardW, cardH, step }: {
         <Image cachePolicy={imageCache} source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={film.key} transition={0} />
         <LinearGradient colors={['rgba(255,255,255,0.1)', 'rgba(255,255,255,0)']} locations={[0, 0.3]} style={StyleSheet.absoluteFill} />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, shade]} />
+        <WatchedMark imdbID={film.imdbID} title={film.title} year={film.year} />
         <Animated.View style={[StyleSheet.absoluteFill, styles.rim, rim]} />
       </View>
     </Animated.View>

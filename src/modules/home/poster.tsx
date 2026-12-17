@@ -4,7 +4,7 @@ import { memo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts, radius } from '@/constants/theme';
-import { imageCache, PressableScale, TILE_PRESS_SCALE, type } from '@/design';
+import { imageCache, PressableScale, TILE_PRESS_SCALE, type, WatchedMark } from '@/design';
 
 import { imdbIdFor } from './tmdb';
 
@@ -46,6 +46,7 @@ export const Poster = memo(function Poster({ title, poster, width, caption, capt
         ) : (
           <Text style={styles.fallback} numberOfLines={3}>{title}</Text>
         )}
+        <WatchedMark imdbID={imdbID} title={title} />
         {opening ? (
           <View style={styles.busy}><ActivityIndicator color={colors.text} /></View>
         ) : null}

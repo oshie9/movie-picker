@@ -12,6 +12,7 @@ export { Button, IconButton, type ButtonVariant } from './button';
 export { ListGroup, ListRow } from './list';
 export { SectionHeader } from './section-header';
 export { AmbientGlow } from './ambient-glow';
+export { useIsWatched, WatchedBadge, WatchedMark } from './watched-badge';
 export { ImdbBadge, RatingsRow, TomatoIcon } from './ratings';
 export { cachedJson, DAY, HOUR, imageCache, MINUTE, prefetchImages, useCachedJson } from './cache';
 export { contentFadeIn, FadeInContent, Skeleton, SkeletonPoster, SkeletonShelf, SkeletonText } from './skeleton';
