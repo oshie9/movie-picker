@@ -9,6 +9,7 @@ import Animated, { FadeIn, FadeOut, withTiming } from 'react-native-reanimated';
 import { colors, easeOut, GlassSurface, haptics, radius, shadow, space, type } from '@/design';
 import { getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
+import { openAddToList, useListsEnabled } from '@/modules/lists';
 
 import { addToDeck, hideFilm, removeFromDeck, useDeck } from './memory';
 import { imdbIdFor } from './tmdb';
@@ -62,6 +63,7 @@ function Menu({ film, close }: { film: FeedFilm; close: () => void }) {
   const { width } = useWindowDimensions();
   const { entries, update, remove } = useLog();
   const deck = useDeck();
+  const listsOn = useListsEnabled();
   const key = `${film.title.toLowerCase()}|${film.year}`;
   const entry = entries.find((e) => `${e.title.toLowerCase()}|${e.year.slice(0, 4)}` === key);
   const inDeck = deck.some((d) => d.tmdbId === film.tmdbId);
@@ -85,6 +87,13 @@ function Menu({ film, close }: { film: FeedFilm; close: () => void }) {
       const id = await imdbIdFor(film.tmdbId);
       if (id) router.push({ pathname: '/film/[id]', params: { id } });
     }) },
+    ...(listsOn ? [{ label: 'Add to List', icon: 'text.badge.plus', onPress: act(async () => {
+      // Lists open films by IMDb id; the sheet slides up once this menu has faded away.
+      const id = entry?.imdbID ?? (await imdbIdFor(film.tmdbId));
+      setTimeout(() => openAddToList([{
+        imdbID: id, tmdbId: film.tmdbId, title: film.title, year: film.year, poster: film.poster, backdrop: film.backdrop, genres: film.genres,
+      }]), 320);
+    }) } satisfies Action] : []),
     inDeck
       ? { label: 'In Party Deck', icon: 'person.3.fill', on: true, onPress: act(() => { haptics.press(); removeFromDeck(film.tmdbId); }) }
       : { label: 'Add to Party Deck', icon: 'person.3', onPress: act(() => { haptics.success(); addToDeck(film); }) },

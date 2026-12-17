@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -15,6 +16,12 @@ type Props = {
   averageRating: string | null | undefined;
   settings: MyMoviesSettings;
   width: number;
+  /** Selection mode (Add to List): taps toggle instead of opening the film. */
+  selecting?: boolean;
+  selected?: boolean;
+  onToggle?: (imdbID: string) => void;
+  /** Hold a poster: starts selecting with this film. */
+  onHold?: (imdbID: string) => void;
 };
 
 const FADE = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.88)'] as const;
@@ -27,7 +34,7 @@ export function sized(url: string | null, width: number) {
   return url.replace(/\/w\d+\//, `/${w}/`);
 }
 
-export const PosterCard = memo(function PosterCard({ entry, averageRating, settings, width }: Props) {
+export const PosterCard = memo(function PosterCard({ entry, averageRating, settings, width, selecting, selected, onToggle, onHold }: Props) {
   // Text gets cramped on the smallest grid, so that size is always poster-only.
   const info = hasVisibleInfo(settings) && width >= 100;
   const year = settings.showYear && entry.year ? entry.year : null;
@@ -40,7 +47,10 @@ export const PosterCard = memo(function PosterCard({ entry, averageRating, setti
     // every poster 0pt tall (empty page). Navigating in onPress keeps the style untouched.
     <PressableScale
       scale={TILE_PRESS_SCALE}
-      onPress={() => router.push({ pathname: '/film/[id]', params: { id: entry.imdbID } })}
+      haptic={selecting ? 'select' : 'tap'}
+      onPress={() => (selecting && onToggle ? onToggle(entry.imdbID) : router.push({ pathname: '/film/[id]', params: { id: entry.imdbID } }))}
+      onLongPress={onHold && !selecting ? () => onHold(entry.imdbID) : undefined}
+      delayLongPress={380}
       style={[styles.card, { width, height: Math.round(width * 1.5) }]}
       accessibilityRole="button"
       accessibilityLabel={label(entry, averageRating)}
@@ -79,6 +89,14 @@ export const PosterCard = memo(function PosterCard({ entry, averageRating, setti
           </View>
         </>
       ) : null}
+
+      {selecting ? (
+        <View style={[styles.selectWash, selected && styles.selectedWash]} pointerEvents="none">
+          <View style={[styles.check, selected && styles.checkOn]}>
+            {selected ? <SymbolView name="checkmark" size={12} weight="bold" tintColor={colors.onAccent} /> : null}
+          </View>
+        </View>
+      ) : null}
     </PressableScale>
   );
 });
@@ -105,5 +123,12 @@ const styles = StyleSheet.create({
   title: { ...type.footnote, fontWeight: '600', color: colors.text },
   meta: { ...type.caption, fontWeight: '500', color: colors.metaOnArt, fontVariant: ['tabular-nums'] },
   yours: { ...type.caption, color: colors.accent, letterSpacing: 1 },
+  selectWash: { ...StyleSheet.absoluteFill, alignItems: 'flex-end', padding: 7 },
+  selectedWash: { backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: radius.poster, borderWidth: 2, borderColor: colors.accent },
+  check: {
+    width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: '#fff', backgroundColor: 'rgba(0,0,0,0.3)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  checkOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   shadow: { textShadowColor: 'rgba(0,0,0,0.85)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
 });
