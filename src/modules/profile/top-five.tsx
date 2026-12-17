@@ -4,7 +4,7 @@ import { SymbolView } from 'expo-symbols';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 
-import { colors, haptics, PressableScale, radius, shadow, size, space, type } from '@/design';
+import { colors, haptics, PressableScale, radius, shadow, size, space, TILE_PRESS_SCALE, type } from '@/design';
 
 import type { PinnedFilm } from './store';
 
@@ -21,7 +21,9 @@ export function TopFive({ films }: { films: (PinnedFilm | null)[] }) {
   const side = Math.min(96, (width - size.gutter * 2 + OVERLAP * 4) / (4 + CENTRE_SCALE));
   const pick = (slot: number) => router.push({ pathname: '/profile/pick', params: { mode: 'favourite', slot: String(slot) } });
 
+  const empty = films.every((f) => !f);
   return (
+    <>
     <View style={styles.row}>
       {ORDER.map((slot, i) => {
         const film = films[slot];
@@ -30,7 +32,7 @@ export function TopFive({ films }: { films: (PinnedFilm | null)[] }) {
         return (
           <Animated.View key={slot} entering={ZoomIn.springify().damping(16).delay(60 * Math.abs(i - 2))}
             style={{ zIndex: 3 - Math.abs(i - 2), marginLeft: i === 0 ? 0 : -OVERLAP, alignItems: 'center' }}>
-            <PressableScale
+            <PressableScale scale={TILE_PRESS_SCALE}
               accessibilityRole="button"
               accessibilityLabel={film ? `Number ${slot + 1}, ${film.title}` : `Choose your number ${slot + 1} film`}
               onPress={() => (film ? router.push(`/film/${film.imdbID}`) : pick(slot))}
@@ -51,6 +53,8 @@ export function TopFive({ films }: { films: (PinnedFilm | null)[] }) {
         );
       })}
     </View>
+    {empty ? <Text style={styles.hint}>Tap + to choose the films you love most. Your #1 sits in the middle.</Text> : null}
+    </>
   );
 }
 
@@ -63,5 +67,6 @@ const styles = StyleSheet.create({
   side: { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassEdge },
   centre: { borderWidth: 1.3, borderColor: colors.rim },
   fallback: { ...type.caption, color: colors.text, textAlign: 'center', padding: space.xs },
+  hint: { ...type.footnote, textAlign: 'center', marginTop: space.md, paddingHorizontal: size.gutter },
   rank: { ...type.caption, marginTop: space.sm, fontVariant: ['tabular-nums'] },
 });
