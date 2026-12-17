@@ -17,11 +17,17 @@ export default function TabsLayout() {
     <NativeTabs tintColor={colors.accent} backgroundColor={colors.background}>
       <NativeTabs.Trigger name="index" disableAutomaticContentInsets>
         <NativeTabs.Trigger.Label>Discover</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="house.fill" />
+        <NativeTabs.Trigger.Icon sf={{ default: 'safari', selected: 'safari.fill' }} />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="library" disableAutomaticContentInsets>
         <NativeTabs.Trigger.Label>Movies</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="film.stack.fill" />
+      </NativeTabs.Trigger>
+      {/* A regular tab (no role="search"), so iOS keeps it in the bar with the others instead of
+          floating it on its own. magnifyingglass has no filled variant; it is already solid and centred. */}
+      <NativeTabs.Trigger name="search">
+        <NativeTabs.Trigger.Label>Search</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="magnifyingglass" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="party" disableAutomaticContentInsets>
         <NativeTabs.Trigger.Label>Party</NativeTabs.Trigger.Label>
@@ -30,12 +36,6 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="profile" disableAutomaticContentInsets>
         <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="person.crop.circle.fill" />
-      </NativeTabs.Trigger>
-      {/* A regular tab (no role="search"), so iOS keeps it in the bar with the others instead of
-          floating it on its own. magnifyingglass has no filled variant; it is already solid and centred. */}
-      <NativeTabs.Trigger name="search">
-        <NativeTabs.Trigger.Label>Search</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="magnifyingglass" />
       </NativeTabs.Trigger>
     </NativeTabs>
   );
