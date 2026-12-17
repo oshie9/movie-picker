@@ -6,7 +6,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedRef, useScrollOffset } from 'react-native-reanimated';
 
 import { StarRating } from '@/components/star-rating';
-import { Button, colors, IconButton, PressableScale, radius, space, type } from '@/design';
+import { Button, colors, IconButton, PressableScale, radius, RatingsRow, space, type } from '@/design';
 import { formatRuntime, getFilm } from '@/lib/api';
 import { useLog, viewingsOf } from '@/lib/store';
 import type { FilmDetails } from '@/lib/types';
@@ -79,8 +79,7 @@ function FilmBody({ film }: { film: FilmDetails }) {
           </View>
           <Text style={styles.meta}>{meta}</Text>
           <View style={styles.ratings}>
-            {film.imdbRating ? <Text style={styles.ratingText}><Text style={{ color: colors.accent }}>★</Text> {film.imdbRating} IMDb</Text> : null}
-            {film.rottenTomatoes ? <Text style={[styles.ratingText, { color: colors.metaOnArt }]}>{film.rottenTomatoes} Rotten Tomatoes</Text> : null}
+            <RatingsRow imdb={film.imdbRating} rottenTomatoes={film.rottenTomatoes} />
           </View>
         </View>
       </View>
@@ -148,8 +147,7 @@ const styles = StyleSheet.create({
   heroBody: { paddingHorizontal: space.xl },
   titleArt: { alignItems: 'flex-start' },
   meta: { ...type.subheadline, fontWeight: '500', color: colors.metaOnArt, marginTop: 10 },
-  ratings: { flexDirection: 'row', gap: space.lg, marginTop: space.sm },
-  ratingText: { ...type.footnote, fontWeight: '600', color: colors.text },
+  ratings: { marginTop: 10 },
   body: { paddingHorizontal: space.xl },
   label: { ...type.eyebrow, marginTop: 18 },
   logline: { ...type.callout, lineHeight: 23, color: colors.textOnArt, marginTop: 6 },

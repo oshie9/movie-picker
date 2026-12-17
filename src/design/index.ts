@@ -12,3 +12,4 @@ export { Button, IconButton, type ButtonVariant } from './button';
 export { ListGroup, ListRow } from './list';
 export { SectionHeader } from './section-header';
 export { AmbientGlow } from './ambient-glow';
+export { ImdbBadge, RatingsRow, TomatoIcon } from './ratings';
