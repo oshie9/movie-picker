@@ -115,3 +115,85 @@ const styles = StyleSheet.create({
   },
   label: { fontSize: 15, fontWeight: '600', color: colors.textSecondary },
 });
+
+/**
+ * The finale's main control: a large warm-white pill. Press and hold, and a gold sweep fills it from
+ * the left while the phone drumrolls; let go early and it drains back. Same feel as HoldButton.
+ */
+export function HoldPill({ label, hint, onComplete }: { label: string; hint?: string; onComplete: () => void }) {
+  const [progress] = useState(() => new Animated.Value(0));
+  const [press] = useState(() => new Animated.Value(0));
+  const [width, setWidth] = useState(0);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const done = useRef(false);
+
+  const clearTimers = () => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+  };
+  useEffect(() => clearTimers, []);
+
+  const start = () => {
+    if (done.current) return;
+    clearTimers();
+    Animated.spring(press, { toValue: 1, useNativeDriver: true, damping: 36, stiffness: 320, overshootClamping: true }).start();
+    progress.stopAnimation((value) => {
+      const left = (1 - value) * HOLD_MS;
+      timers.current = TICKS.filter((tick) => tick.at >= value).map((tick) =>
+        setTimeout(() => Haptics.impactAsync(tick.style), (tick.at - value) * HOLD_MS));
+      Animated.timing(progress, { toValue: 1, duration: left, easing: Easing.linear, useNativeDriver: true }).start(({ finished }) => {
+        if (!finished || done.current) return;
+        done.current = true;
+        clearTimers();
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        onComplete();
+      });
+    });
+  };
+
+  const cancel = () => {
+    if (done.current) return;
+    clearTimers();
+    progress.stopAnimation();
+    Animated.spring(press, { toValue: 0, useNativeDriver: true, damping: 36, stiffness: 320, overshootClamping: true }).start();
+    Animated.timing(progress, { toValue: 0, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  };
+
+  const scale = press.interpolate({ inputRange: [0, 1], outputRange: [1, 0.97] });
+  const sweep = progress.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] });
+  const glow = progress.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0.9] });
+
+  return (
+    <View style={pill.wrap}>
+      <Pressable onPressIn={start} onPressOut={cancel} accessibilityRole="button" accessibilityLabel={label}
+        accessibilityHint="Press and hold" accessibilityActions={[{ name: 'activate' }]}
+        onAccessibilityAction={() => { done.current = true; onComplete(); }} style={{ alignSelf: 'stretch' }}>
+        <Animated.View style={[pill.button, { transform: [{ scale }] }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+          <Animated.View style={[pill.glow, { opacity: glow }]} />
+          <View style={pill.face}>
+            <Animated.View style={[pill.sweep, { transform: [{ translateX: sweep }] }]} />
+            <SymbolView name="lock.fill" size={17} weight="semibold" tintColor={colors.onPrimary} />
+            <Text style={pill.label}>{label}</Text>
+          </View>
+        </Animated.View>
+      </Pressable>
+      {hint ? <Text style={pill.hint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+const pill = StyleSheet.create({
+  wrap: { alignSelf: 'stretch', alignItems: 'center', gap: 8 },
+  button: { height: 58 },
+  glow: {
+    ...StyleSheet.absoluteFill, borderRadius: 29, backgroundColor: colors.primaryFill,
+    shadowColor: colors.warmLight, shadowOpacity: 1, shadowRadius: 22, shadowOffset: { width: 0, height: 0 },
+  },
+  face: {
+    flex: 1, borderRadius: 29, overflow: 'hidden', backgroundColor: colors.primaryFill,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+  },
+  sweep: { ...StyleSheet.absoluteFill, backgroundColor: colors.gold },
+  label: { fontSize: 17, fontWeight: '600', color: colors.onPrimary, letterSpacing: -0.2 },
+  hint: { fontSize: 13, color: colors.textTertiary },
+});

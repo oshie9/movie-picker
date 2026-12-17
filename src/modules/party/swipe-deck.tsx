@@ -452,7 +452,7 @@ function Card({ film, width, height, screenW, threshold, stack, dragX, dragY, pr
 }
 
 /** The full details as an iOS sheet: backdrop, title, details and plot. Opens with a tap on the card. */
-function DetailsSheet({ film, plot, onClose }: { film: DeckFilm | null; plot: string | null; onClose: () => void }) {
+export function DetailsSheet({ film, plot, onClose }: { film: DeckFilm | null; plot: string | null; onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const facts = useFilmFacts(film ? { imdbID: film.imdbID, tmdbId: film.tmdbId } : null);
   const minutes = film?.runtimeMinutes ?? facts?.runtimeMinutes ?? null;

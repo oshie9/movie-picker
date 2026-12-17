@@ -24,6 +24,8 @@ export type CarouselFilm = {
   year?: string | null;
   genres?: string[];
   overview?: string | null;
+  /** Small line above the title, e.g. "Everyone said yes". */
+  note?: string | null;
 };
 
 const TMDB_KEY = process.env.EXPO_PUBLIC_TMDB_KEY;
@@ -116,7 +118,20 @@ function useCarouselFilms(): CarouselFilm[] {
  * It drifts on its own; drag to glide through, tap a side poster to bring it in, tap the centre to open it.
  * Every frame of motion runs on the UI thread.
  */
-export function Carousel({ width, films: given }: { width: number; films?: CarouselFilm[] }) {
+export function Carousel({ width, films: given, index, onCentre, onOpen, autoPlay = true, room = ROOM }: {
+  width: number;
+  films?: CarouselFilm[];
+  /** Glide to this film (e.g. "Decide for Us" spinning through). */
+  index?: number;
+  /** Called when a new film settles in the centre. */
+  onCentre?: (index: number) => void;
+  /** Tap on the centre poster. Defaults to opening the film page. */
+  onOpen?: (index: number) => void;
+  /** Drift on by itself every few seconds. */
+  autoPlay?: boolean;
+  /** Page colour the light fades into. */
+  room?: string;
+}) {
   const own = useCarouselFilms();
   const films = given ?? own;
   const n = films.length;
@@ -134,22 +149,37 @@ export function Carousel({ width, films: given }: { width: number; films?: Carou
 
   // Glide on by one every few seconds while nobody is touching it.
   useEffect(() => {
-    if (n < 2) return;
+    if (n < 2 || !autoPlay) return;
     const id = setInterval(() => {
       if (Date.now() - lastTouch.current < 6000) return;
       pos.set(withSpring(Math.round(pos.value) + 1, GLIDE));
     }, 5200);
     return () => clearInterval(id);
-  }, [n, pos]);
+  }, [n, pos, autoPlay]);
+
+  // Driven from outside: glide the short way round to the asked-for film.
+  useEffect(() => {
+    if (index == null || n < 1) return;
+    const now = Math.round(pos.value);
+    let delta = (((index - now) % n) + n) % n;
+    if (delta > n / 2) delta -= n;
+    if (delta) pos.set(withSpring(now + delta, GLIDE));
+  }, [index, n, pos]);
 
   const touched = () => { lastTouch.current = Date.now(); };
-  const settle = (index: number) => {
+  const wrap = (i: number) => (n ? ((i % n) + n) % n : 0);
+  const settle = (i: number) => {
     haptics.select();
-    setCentre(index);
+    setCentre(i);
+    onCentre?.(wrap(i));
   };
-  const wrap = (index: number) => (n ? ((index % n) + n) % n : 0);
-  const open = async (index: number) => {
-    const film = films[wrap(index)];
+  const open = async (i: number) => {
+    if (onOpen) {
+      haptics.tap();
+      onOpen(wrap(i));
+      return;
+    }
+    const film = films[wrap(i)];
     if (!film) return;
     haptics.tap();
     const id = film.imdbID ?? (film.tmdbId ? await imdbIdOf(film.tmdbId) : null);
@@ -202,7 +232,7 @@ export function Carousel({ width, films: given }: { width: number; films?: Carou
         <View pointerEvents="none" style={[styles.ambient, { width, top: -cardH * 0.35, height: cardH * 1.7 }]}>
           <Image source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={60} transition={700} />
           <LinearGradient
-            colors={[ROOM, 'rgba(5,5,5,0)', 'rgba(5,5,5,0)', ROOM]}
+            colors={[room, `${room}00`, `${room}00`, room]}
             locations={[0, 0.3, 0.6, 1]}
             style={StyleSheet.absoluteFill}
           />
@@ -234,6 +264,7 @@ function Details({ film, onOpen }: { film: CarouselFilm; onOpen: () => void }) {
   return (
     <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={title ? `Open ${title}` : 'Open film'}>
       <Animated.View key={film.key} entering={FadeIn.duration(320)} style={styles.details}>
+        {film.note ? <Text style={styles.note} numberOfLines={1}>{film.note.toUpperCase()}</Text> : null}
         {title ? <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{title}</Text> : null}
         {meta ? <Text style={styles.meta} numberOfLines={1}>{meta}</Text> : null}
         <View style={styles.ratings}>
@@ -302,6 +333,7 @@ const styles = StyleSheet.create({
   face: { borderRadius: 20, overflow: 'hidden', backgroundColor: '#161616' },
   rim: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(255,255,255,0.22)' },
   details: { minHeight: 168, alignItems: 'center', paddingHorizontal: size.gutter + 8, paddingTop: 14, gap: 7 },
+  note: { fontSize: 11, fontWeight: '600', letterSpacing: 1.2, color: colors.gold },
   title: { ...type.title2, fontWeight: '700', color: colors.text, textAlign: 'center' },
   meta: { ...type.subheadline, color: colors.textSecondary },
   ratings: { minHeight: 20, justifyContent: 'center' },
