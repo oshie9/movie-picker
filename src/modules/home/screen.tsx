@@ -3,24 +3,27 @@ import { RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-nat
 import Animated, { useAnimatedRef, useScrollOffset } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, haptics, Skeleton, SkeletonText, space } from '@/design';
+import { AppWordmark, colors, haptics, size, Skeleton, SkeletonText, space } from '@/design';
 import { useLog } from '@/lib/store';
 
 import { Doors } from './doors';
-import { BANNER_SHARE, Hero, Welcome, type HeroFilm } from './hero';
+import { Welcome, type HeroFilm } from './hero';
 import { clearDeck, markSeen, useDeck } from './memory';
-import { MoodChips } from './mood-chips';
+import { GlassMoods } from './glass-moods';
 import { matchesMood, type Mood } from './moods';
 import { fromFeed, fromLog, launchParty, type PartyFilm } from './party-launch';
 import { PosterMenuProvider } from './poster-menu';
 import { FeedShelf, LogShelf } from './shelf';
+import { SeedsCard } from './seeds-card';
 import { SpotlightSection } from './spotlight';
 import { SurpriseButton } from './surprise';
-import { rowName, useHomeFeed, type FeedRow } from './use-home-feed';
+import { TONIGHT_SHARE, TonightHero } from './tonight-hero';
+import { rowName, useHomeFeed } from './use-home-feed';
 
 /**
- * The Home tab: For You Tonight up top, mood chips that filter everything, then smart rows, each
- * with a one-tap Party button, and Friends' Activity (coming soon) at the bottom.
+ * The Discover tab: the SeenIt wordmark over tonight's pick (a full-bleed hero), a slim glass mood
+ * row that filters everything, the Taste Seeds entry, then smart rows, each with a one-tap Party
+ * button. The old For You Tonight banner (hero.tsx `Hero`, mood-chips.tsx) is kept but unused.
  */
 export function HomeScreen() {
   return <PosterMenuProvider><Discover /></PosterMenuProvider>;
@@ -60,29 +63,26 @@ function Discover() {
     : !feed.loading && fallback
       ? { film: fallback, reason: fallback.status === 'watchlist' ? 'Top of your watchlist' : 'Last logged' }
       : null;
-  const firstRow = feed.rows.find((r): r is FeedRow => typeof r !== 'string' && !r.pending);
-  const tonightDeck = (): PartyFilm[] => {
-    const lead = feed.hero ? [fromFeed(feed.hero.film)] : [];
-    const rest = firstRow ? firstRow.films.map(fromFeed).filter((f) => f.key !== lead[0]?.key) : watchlist.map(fromLog);
-    return [...lead, ...rest].slice(0, 20);
-  };
-
   return (
     <Animated.ScrollView ref={scrollRef} style={styles.screen} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}
       contentInsetAdjustmentBehavior="never" scrollEventThrottle={16}
       refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} tintColor={colors.text} progressViewOffset={insets.top} />}>
       {hero ? (
-        <Hero film={hero.film} eyebrow="FOR YOU TONIGHT" reason={hero.reason} scrollY={scrollY}
-          onParty={() => party('For You Tonight', tonightDeck())} />
+        <TonightHero film={hero.film} scrollY={scrollY} />
       ) : feed.loading ? (
-        <View style={{ height: Math.round(height * BANNER_SHARE) + 200 }}>
-          <Skeleton height={Math.round(height * BANNER_SHARE) + 120} radius={0} />
+        <View style={{ height: Math.round(height * TONIGHT_SHARE) + 40 }}>
+          <Skeleton height={Math.round(height * TONIGHT_SHARE)} radius={0} />
           <View style={styles.loadingText}><SkeletonText lines={2} lineHeight={16} /></View>
         </View>
       ) : (
-        <Welcome top={insets.top} />
+        <Welcome top={insets.top + 64} />
       )}
-      {hero || feed.loading ? <View style={styles.moods}><MoodChips value={mood} onChange={setMood} /></View> : null}
+      {/* Same place and size as the Movies and Party titles, so every tab opens the same way. */}
+      <View style={[styles.wordmark, { top: insets.top + 12 }]} pointerEvents="none">
+        <AppWordmark />
+      </View>
+      {hero || feed.loading ? <View style={styles.moods}><GlassMoods value={mood} onChange={setMood} /></View> : null}
+      {hero ? <View style={styles.seeds}><SeedsCard /></View> : null}
       {hero ? <View style={styles.surprise}><SurpriseButton tasteIds={feed.tasteGenreIds} /></View> : null}
       {deck.length ? (
         <FeedShelf row={{ id: 'party-deck', title: 'Your Party Deck', films: deck, caption: 'year' }} seeAll={false}
@@ -112,5 +112,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   loadingText: { paddingHorizontal: space.xl, paddingTop: space.lg, width: '70%' },
   surprise: { marginTop: space.lg, paddingHorizontal: space.xl, alignItems: 'flex-start' },
-  moods: { marginTop: space.xl },
+  moods: { marginTop: space.lg },
+  seeds: { marginTop: space.lg, paddingHorizontal: size.gutter },
+  wordmark: { position: 'absolute', left: size.gutter, right: size.gutter, zIndex: 2 },
 });

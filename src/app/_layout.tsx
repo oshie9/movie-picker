@@ -50,6 +50,7 @@ export default function RootLayout() {
           <Stack.Screen name="friend/[id]" options={pageHeader} />
           <Stack.Screen name="person/[id]" options={{ headerTransparent: true, headerTitle: '', headerTintColor: colors.text, headerBackButtonDisplayMode: 'minimal', scrollEdgeEffects: { top: 'hidden' } }} />
           <Stack.Screen name="room/[id]" options={pageHeader} />
+          <Stack.Screen name="discover/seeds" options={{ headerTransparent: true, headerTitle: '', headerTintColor: colors.text, headerBackButtonDisplayMode: 'minimal', scrollEdgeEffects: { top: 'hidden' } }} />
           <Stack.Screen name="list/[id]" options={{ headerTransparent: true, headerTitle: '', headerTintColor: colors.text, headerBackButtonDisplayMode: 'minimal', scrollEdgeEffects: { top: 'hidden' } }} />
           <Stack.Screen name="profile" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen name="review/[id]" options={{ presentation: 'fullScreenModal', headerShown: false }} />
