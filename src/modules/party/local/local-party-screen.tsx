@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, Stack, usePreventRemove, useNavigation } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, Easing, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -44,6 +44,13 @@ export function LocalPartyScreen() {
   // A deck handed over by another page (startPartyWithFilms): skip straight to who's watching.
   const [preset] = useState(takePresetDeck);
   const navigation = useNavigation();
+  // The room behind setup: the ready-made deck's posters, else your favourites and best-rated first.
+  const setupPosters = useMemo(() => {
+    const src = preset ? preset.films.map((f) => f.poster) : [...entries]
+      .sort((x, y) => Number(y.favorite) - Number(x.favorite) || (y.rating ?? 0) - (x.rating ?? 0))
+      .map((e) => e.poster);
+    return [...new Set(src.filter((p): p is string => !!p && p !== 'N/A'))].slice(0, 20);
+  }, [preset, entries]);
 
   // Second lock, in case iOS starts a back swipe anyway: React Navigation cancels the pop natively
   // and asks first. The ✕ goes through the same path.
@@ -113,6 +120,7 @@ export function LocalPartyScreen() {
       update={update}
       onStart={start}
       preset={preset && { title: preset.title, count: preset.films.length }}
+      posters={setupPosters}
     />
   );
   else if (phase.kind === 'reveal') body = <SafeSpotlight winner={phase.winner} />;

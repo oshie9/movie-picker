@@ -26,6 +26,12 @@ type Props = {
   accessibilityLabel?: string;
   /** Outer style: put glows and shadows here (it is not clipped). */
   style?: StyleProp<ViewStyle>;
+  /**
+   * Drawn behind the card and tilting with it (unclipped): put a glow or shadow layer here.
+   * Never put a solid layer behind a TiltCard outside it: when the card leans its edges
+   * pull in and that layer shows as a dark box.
+   */
+  behind?: ReactNode;
   children?: ReactNode;
 };
 
@@ -41,7 +47,7 @@ const clamp = (v: number) => {
  * Tap still works (`onPress`). Respects Reduce Motion: no tilt, a still shine.
  * First used by Party's winner screen ("The Spotlight").
  */
-export function TiltCard({ width, height, radius = radii.poster, maxTilt = 7, shine = true, enabled = true, onPress, accessibilityLabel, style, children }: Props) {
+export function TiltCard({ width, height, radius = radii.poster, maxTilt = 7, shine = true, enabled = true, onPress, accessibilityLabel, style, behind, children }: Props) {
   const reduced = useReducedMotion();
   const nx = useSharedValue(0);
   const ny = useSharedValue(0);
@@ -120,6 +126,7 @@ export function TiltCard({ width, height, radius = radii.poster, maxTilt = 7, sh
       <GestureDetector gesture={gesture}>
         <Animated.View style={[{ width, height, borderRadius: radius }, style, card]}
           accessible={!!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={accessibilityLabel}>
+          {behind}
           <View style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}>
             {children}
             {shine ? (
