@@ -26,6 +26,39 @@ type TmdbMovie = {
 
 type Ranked = { movie: TmdbMovie; score: number };
 
+/** Thrown when the phone can't reach the film database, so pages can say "you're offline" kindly. */
+export class OfflineError extends Error {
+  constructor() {
+    super("You're offline. Check your connection and try again.");
+    this.name = 'OfflineError';
+  }
+}
+
+export const isOfflineError = (e: unknown): e is OfflineError => e instanceof OfflineError;
+
+/** fetch, but a network failure (no signal, airplane mode) becomes an OfflineError. */
+async function get(url: string): Promise<Response> {
+  try {
+    return await fetch(url);
+  } catch {
+    throw new OfflineError();
+  }
+}
+
+/** Finished searches, newest last, so typing back over a title shows its results instantly. */
+const RECENT_MAX = 60;
+const recent = new Map<string, SearchResult[]>();
+function remember(q: string, results: SearchResult[]) {
+  recent.delete(q);
+  recent.set(q, results);
+  if (recent.size > RECENT_MAX) recent.delete(recent.keys().next().value!);
+}
+
+/** Results for a query this session already searched, or undefined. Synchronous, for instant display. */
+export function peekSearch(query: string): SearchResult[] | undefined {
+  return recent.get(normalize(query));
+}
+
 const imdbIds = new Map<number, string | null>();
 const pages = new Map<string, Promise<TmdbMovie[]>>();
 
@@ -34,7 +67,7 @@ function tmdbSearch(query: string): Promise<TmdbMovie[]> {
   if (cached) return cached;
   const p = (async () => {
     const qs = new URLSearchParams({ api_key: TMDB_KEY!, query, include_adult: 'false', page: '1' });
-    const res = await fetch(`${TMDB_URL}/search/movie?${qs}`);
+    const res = await get(`${TMDB_URL}/search/movie?${qs}`);
     if (!res.ok) throw new Error(`Search failed (${res.status})`);
     const data = await res.json();
     return ((data.results ?? []) as TmdbMovie[]).filter((m) => !m.adult);
@@ -47,11 +80,12 @@ function tmdbSearch(query: string): Promise<TmdbMovie[]> {
 async function imdbIdFor(tmdbId: number): Promise<string | null> {
   if (imdbIds.has(tmdbId)) return imdbIds.get(tmdbId)!;
   try {
-    const res = await fetch(`${TMDB_URL}/movie/${tmdbId}/external_ids?api_key=${TMDB_KEY}`);
+    const res = await get(`${TMDB_URL}/movie/${tmdbId}/external_ids?api_key=${TMDB_KEY}`);
     const id = res.ok ? (((await res.json()).imdb_id as string | null) || null) : null;
-    imdbIds.set(tmdbId, id);
+    if (res.ok) imdbIds.set(tmdbId, id);
     return id;
-  } catch {
+  } catch (e) {
+    if (isOfflineError(e)) throw e; // don't cache an empty result just because the signal dropped
     return null;
   }
 }
@@ -81,6 +115,8 @@ export async function searchFilms(query: string): Promise<SearchResult[]> {
   const q = normalize(query);
   if (q.length < 2) return [];
   if (!TMDB_KEY) return omdbSearch(query); // no TMDB key: old exact search
+  const hit = recent.get(q);
+  if (hit) return hit;
 
   let ranked = rank(q, await tmdbSearch(q));
   if (!ranked.length || ranked[0].score < GOOD_MATCH) {
@@ -101,5 +137,6 @@ export async function searchFilms(query: string): Promise<SearchResult[]> {
       poster: movie.poster_path ? `${TMDB_IMG}/w185${movie.poster_path}` : null,
     });
   });
+  remember(q, out);
   return out;
 }

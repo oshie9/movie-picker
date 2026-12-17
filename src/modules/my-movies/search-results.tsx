@@ -1,12 +1,12 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { colors, PressableScale, size, space, type } from '@/design';
+import { Button, colors, PressableScale, size, space, type } from '@/design';
 import { starString, useLog } from '@/lib/store';
 import type { LogEntry, SearchResult } from '@/lib/types';
-import { searchFilms } from '@/modules/search';
+import { isOfflineError, peekSearch, searchFilms } from '@/modules/search';
 
 /**
  * Forgiving film search results (logic from the Search module). Same plain list layout as before,
@@ -15,29 +15,50 @@ import { searchFilms } from '@/modules/search';
  */
 export function SearchResults({ query }: { query: string }) {
   const { get } = useLog();
-  const [state, setState] = useState<{ query: string; results: SearchResult[]; error: string | null }>(
-    { query: '', results: [], error: null },
-  );
+  const [state, setState] = useState<SearchState>(() => initial(query));
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    // Already searched this session (e.g. typing back over a title): show it instantly, no wait.
+    const cached = peekSearch(query);
+    if (cached) {
+      setState({ query, results: cached, error: null, offline: false });
+      return;
+    }
     let cancelled = false;
     const t = setTimeout(async () => {
       try {
         const results = await searchFilms(query);
-        if (!cancelled) setState({ query, results, error: null });
+        if (!cancelled) setState({ query, results, error: null, offline: false });
       } catch (e) {
-        if (!cancelled) setState({ query, results: [], error: e instanceof Error ? e.message : 'Search failed' });
+        if (cancelled) return;
+        setState((prev) => ({
+          query,
+          // Keep what was on screen, so a dropped signal doesn't blank the list.
+          results: prev.results,
+          error: e instanceof Error ? e.message : 'Search failed',
+          offline: isOfflineError(e),
+        }));
       }
     }, 250);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [query]);
+  }, [query, attempt]);
 
   const loading = state.query !== query;
   const { results, error } = state;
 
+  const retry = () => setAttempt((n) => n + 1);
+
   let body;
-  if (error && !loading) body = <Message title="Search isn't working" text={error} />;
-  else if (loading && !results.length) body = <ActivityIndicator style={styles.spinner} color={colors.textSecondary} />;
+  if (error && !loading && !results.length) {
+    body = (
+      <Message
+        title={state.offline ? "You're offline" : "Search isn't working"}
+        text={state.offline ? 'Check your connection, then try again.' : error}
+        action={<Button title="Try Again" variant="secondary" onPress={retry} />}
+      />
+    );
+  } else if (loading && !results.length) body = <ActivityIndicator style={styles.spinner} color={colors.textSecondary} />;
   else if (!results.length) body = <Message title="No films found" text="Try fewer words, or just the start of the title." />;
   else {
     body = (
@@ -75,16 +96,29 @@ export function SearchResults({ query }: { query: string }) {
       keyboardDismissMode="on-drag"
       contentInsetAdjustmentBehavior="automatic"
     >
+      {error && !loading && results.length ? (
+        <Text style={[type.footnote, styles.banner]} onPress={retry} accessibilityRole="button">
+          {state.offline ? "You're offline, showing earlier results. Tap to retry." : 'Couldn\'t refresh. Tap to retry.'}
+        </Text>
+      ) : null}
       {body}
     </ScrollView>
   );
 }
 
-function Message({ title, text }: { title: string; text: string }) {
+type SearchState = { query: string; results: SearchResult[]; error: string | null; offline: boolean };
+
+function initial(query: string): SearchState {
+  const cached = peekSearch(query);
+  return cached ? { query, results: cached, error: null, offline: false } : { query: '', results: [], error: null, offline: false };
+}
+
+function Message({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
   return (
     <View style={styles.message}>
       <Text style={type.headline}>{title}</Text>
       <Text style={[type.subheadline, styles.center]}>{text}</Text>
+      {action ? <View style={styles.action}>{action}</View> : null}
     </View>
   );
 }
@@ -103,6 +137,8 @@ const styles = StyleSheet.create({
   stale: { opacity: 0.6 },
   message: { alignItems: 'center', gap: space.sm, marginTop: 48, paddingHorizontal: space.xl },
   center: { textAlign: 'center' },
+  action: { marginTop: space.md, alignSelf: 'stretch' },
+  banner: { textAlign: 'center', marginBottom: space.md },
   thumb: { width: 48, height: 72, borderRadius: 6, backgroundColor: colors.surface, overflow: 'hidden' },
   tag: { color: colors.accent },
 });
