@@ -5,7 +5,7 @@ import { SymbolView } from 'expo-symbols';
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, PressableScale, radius, TILE_PRESS_SCALE, type } from '@/design';
+import { colors, PressableScale, radius, TILE_PRESS_SCALE, type, WatchedBadge } from '@/design';
 import { starString } from '@/lib/store';
 import type { LogEntry } from '@/lib/types';
 
@@ -89,6 +89,8 @@ export const PosterCard = memo(function PosterCard({ entry, averageRating, setti
           </View>
         </>
       ) : null}
+
+      <WatchedBadge size={width <= 70 ? 14 : 18} symbol={entry.status === 'watchlist' ? 'bookmark.fill' : 'checkmark'} />
 
       {selecting ? (
         <View style={[styles.selectWash, selected && styles.selectedWash]} pointerEvents="none">

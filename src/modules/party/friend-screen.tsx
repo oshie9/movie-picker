@@ -97,6 +97,7 @@ export function FriendScreen() {
             <Poster
               imdbID={item.imdb_id}
               title={item.title}
+              year={item.year ?? undefined}
               poster={item.poster}
               width={cellWidth}
               caption={item.status === 'watched' ? starString(item.rating == null ? null : Number(item.rating)) || 'Watched' : item.year ?? ''}
