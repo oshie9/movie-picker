@@ -17,7 +17,11 @@ import type { DeckFilm } from '../swipe-deck';
 import { imdbIdFor } from './deck';
 
 /** The film that won, with how the room voted. */
-export type Winner = { film: DeckFilm; yes: number; love: number; players: number; fans?: string[] };
+export type Winner = {
+  film: DeckFilm; yes: number; love: number; players: number; fans?: string[];
+  /** Everyone at the table, in seat order, and whether each one picked this film (The Spotlight). */
+  everyone?: string[]; picks?: boolean[];
+};
 
 const TMDB_KEY = process.env.EXPO_PUBLIC_TMDB_KEY;
 const GOLD = colors.gold;

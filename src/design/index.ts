@@ -12,6 +12,8 @@ export { Button, IconButton, type ButtonVariant } from './button';
 export { ListGroup, ListRow } from './list';
 export { SectionHeader } from './section-header';
 export { AmbientGlow } from './ambient-glow';
+export { TiltCard } from './tilt-card';
+export { FocusPull } from './focus-pull';
 export { useFilmStatus, useIsWatched, WatchedBadge, WatchedMark } from './watched-badge';
 export { ImdbBadge, RatingsRow, TomatoIcon } from './ratings';
 export { cachedJson, DAY, HOUR, imageCache, MINUTE, prefetchImages, useCachedJson } from './cache';
