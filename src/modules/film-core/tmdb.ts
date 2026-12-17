@@ -5,6 +5,8 @@
  */
 import Storage from 'expo-sqlite/kv-store';
 
+import { cachedJson, DAY } from '@/design';
+
 const TMDB_KEY = process.env.EXPO_PUBLIC_TMDB_KEY;
 /** Saved on the phone so a film page opens with its extras at once, even offline. */
 const CACHE_PREFIX = 'film-page:extras:v1:';
@@ -17,15 +19,11 @@ export type Person = { id: number; name: string; role: string; photo: string | n
 export type Still = { thumb: string; full: string; aspect: number };
 export type FilmExtras = { tmdbId: number; trailer: Trailer | null; people: Person[]; stills: Still[] };
 
+/** TMDB GET through the shared on-device cache (instant repeats, works offline once seen). */
 export async function tmdb<T>(path: string, params: Record<string, string> = {}): Promise<T | null> {
   if (!TMDB_KEY) return null;
-  try {
-    const qs = new URLSearchParams({ api_key: TMDB_KEY, ...params });
-    const res = await fetch(`${TMDB_URL}${path}?${qs}`);
-    return res.ok ? ((await res.json()) as T) : null;
-  } catch {
-    return null;
-  }
+  const qs = new URLSearchParams({ api_key: TMDB_KEY, ...params });
+  return cachedJson<T>(`${TMDB_URL}${path}?${qs}`, { fresh: DAY });
 }
 
 type RawVideo = { key: string; name: string; site: string; type: string; official?: boolean; iso_639_1?: string };
