@@ -13,19 +13,26 @@ import { GENRES } from './deck';
 import type { LocalSettings } from './settings';
 
 const MAX_PLAYERS = 8;
-const STEPS = 5;
+type StepName = 'names' | 'count' | 'genres' | 'time' | 'options';
+const ALL_STEPS: StepName[] = ['names', 'count', 'genres', 'time', 'options'];
+/** With a ready-made deck the films are already chosen: just who's watching and the last options. */
+const PRESET_STEPS: StepName[] = ['names', 'options'];
 
 type Props = {
   settings: LocalSettings;
   update: (patch: Partial<LocalSettings>) => void;
   onStart: () => void;
+  /** A ready-made deck from another page (e.g. a Home row): its title and how many films. */
+  preset?: { title: string; count: number } | null;
 };
 
 /**
  * Pass-the-phone setup, one question per screen like setting up a new iPhone:
  * who's watching, how many films, genres, how much time you have, then a few last options.
  */
-export function SetupFlow({ settings, update, onStart }: Props) {
+export function SetupFlow({ settings, update, onStart, preset }: Props) {
+  const steps = preset ? PRESET_STEPS : ALL_STEPS;
+  const STEPS = steps.length;
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState(0);
   const [slide] = useState(() => new Animated.Value(0));
@@ -49,16 +56,17 @@ export function SetupFlow({ settings, update, onStart }: Props) {
   let page: ReactNode;
   let primary = 'Continue';
   let secondary: { title: string; onPress: () => void } | null = null;
-  if (step === 0) page = <NamesStep settings={settings} update={update} />;
-  else if (step === 1) page = <CountStep settings={settings} update={update} />;
-  else if (step === 2) {
+  const name = steps[step];
+  if (name === 'names') page = <NamesStep settings={settings} update={update} preset={preset} />;
+  else if (name === 'count') page = <CountStep settings={settings} update={update} />;
+  else if (name === 'genres') {
     page = <GenresStep settings={settings} update={update} />;
     if (!settings.genres.length) primary = 'Show Me Everything';
     else secondary = { title: 'Clear Selection', onPress: () => update({ genres: [] }) };
-  } else if (step === 3) {
+  } else if (name === 'time') {
     page = <TimeStep settings={settings} update={update} />;
   } else {
-    page = <OptionsStep settings={settings} update={update} />;
+    page = <OptionsStep settings={settings} update={update} preset={!!preset} />;
     primary = 'Start Swiping';
   }
 
@@ -113,7 +121,7 @@ function Header({ symbol, title, subtitle }: { symbol: SFSymbol; title: string; 
 
 type StepProps = { settings: LocalSettings; update: (patch: Partial<LocalSettings>) => void };
 
-function NamesStep({ settings, update }: StepProps) {
+function NamesStep({ settings, update, preset }: StepProps & { preset?: Props['preset'] }) {
   const { players } = settings;
   const setPlayer = (i: number, name: string) => update({ players: players.map((p, j) => (j === i ? name : p)) });
   return (
@@ -121,7 +129,11 @@ function NamesStep({ settings, update }: StepProps) {
       <Header
         symbol="person.2.fill"
         title="Who’s watching?"
-        subtitle="Add everyone who’s choosing tonight. You’ll take turns on this iPhone."
+        subtitle={
+          preset
+            ? `${preset.title} · ${preset.count} films. Add everyone who’s choosing, then take turns on this iPhone.`
+            : 'Add everyone who’s choosing tonight. You’ll take turns on this iPhone.'
+        }
       />
       <View style={styles.group}>
         {players.map((p, i) => (
@@ -255,13 +267,15 @@ function TimeStep({ settings, update }: StepProps) {
   );
 }
 
-function OptionsStep({ settings, update }: StepProps) {
-  const rows: { key: keyof LocalSettings; title: string; detail: string }[] = [
+function OptionsStep({ settings, update, preset }: StepProps & { preset?: boolean }) {
+  const all: { key: keyof LocalSettings; title: string; detail: string }[] = [
     { key: 'wildcard', title: 'Add a Wildcard', detail: 'One hidden gem you might not pick yourselves.' },
     { key: 'includeRewatches', title: 'Include Rewatches', detail: 'Films you’ve already seen can appear.' },
     { key: 'loveSwipe', title: 'Double-Tap to Love', detail: 'Mark the films you’d really love to see. They rank higher.' },
     { key: 'shuffleEach', title: 'Shuffle for Each Person', detail: 'Everyone sees the films in a different order.' },
   ];
+  // A ready-made deck is already chosen, so the deck-building options don't apply.
+  const rows = preset ? all.filter((r) => r.key !== 'wildcard' && r.key !== 'includeRewatches') : all;
   return (
     <>
       <Header symbol="slider.horizontal.3" title="A few last things" subtitle="You can change these next time too." />

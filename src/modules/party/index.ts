@@ -6,3 +6,5 @@ export { FriendScreen } from './friend-screen';
 export { LocalPartyScreen } from './local/local-party-screen';
 export { PartyRoomScreen } from './room-screen';
 export { PartyScreen } from './screen';
+export { startPartyWithFilms } from './local/preset';
+export type { DeckFilm } from './swipe-deck';
