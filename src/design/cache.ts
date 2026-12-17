@@ -49,7 +49,7 @@ function save(key: string, value: unknown) {
   Storage.setItem(key, JSON.stringify(entry)).catch(() => {});
 }
 
-async function fetchJson<T>(url: string, key: string): Promise<T | null> {
+async function fetchJson<T>(url: string, key: string, valid?: (json: T) => boolean): Promise<T | null> {
   const running = inflight.get(key);
   if (running) return running as Promise<T | null>;
   const p = (async () => {
@@ -57,6 +57,7 @@ async function fetchJson<T>(url: string, key: string): Promise<T | null> {
       const res = await fetch(url);
       if (!res.ok) return null;
       const json = (await res.json()) as T;
+      if (valid && !valid(json)) return null; // e.g. OMDb's HTTP 200 "Request limit reached!" body: never cache it
       save(key, json);
       return json;
     } catch {
@@ -74,17 +75,17 @@ async function fetchJson<T>(url: string, key: string): Promise<T | null> {
  * after that it is still served (up to `maxStale`, default 30 days) while a new copy loads.
  * Returns null when there is no copy and the network fails.
  */
-export async function cachedJson<T>(url: string, opts: { fresh?: number; maxStale?: number } = {}): Promise<T | null> {
-  const { fresh = DAY, maxStale = 30 * DAY } = opts;
+export async function cachedJson<T>(url: string, opts: { fresh?: number; maxStale?: number; valid?: (json: T) => boolean } = {}): Promise<T | null> {
+  const { fresh = DAY, maxStale = 30 * DAY, valid } = opts;
   const key = keyFor(url);
   const hit = await load(key);
   const age = hit ? Date.now() - hit.at : Infinity;
   if (hit && age < fresh) return hit.value as T;
   if (hit && age < maxStale) {
-    void fetchJson<T>(url, key); // refresh quietly for next time
+    void fetchJson<T>(url, key, valid); // refresh quietly for next time
     return hit.value as T;
   }
-  return (await fetchJson<T>(url, key)) ?? ((hit?.value as T | undefined) ?? null);
+  return (await fetchJson<T>(url, key, valid)) ?? ((hit?.value as T | undefined) ?? null);
 }
 
 /** The same, as a hook: `{ data, loading }`. Pass null to skip. */
