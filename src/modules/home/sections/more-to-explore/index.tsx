@@ -11,6 +11,8 @@ import { FeedShelf, LogShelf } from '../../shelf';
 import { SpotlightSection } from '../../spotlight';
 import { rowName } from '../../use-home-feed';
 import { useDiscover } from '../context';
+import { isRowOn } from '../registry';
+import { useSectionSwitches } from '../store';
 
 /**
  * More to Explore: everything Discover had before the sections (PR 41 to 85): the Taste Seeds card,
@@ -21,17 +23,20 @@ import { useDiscover } from '../context';
 export function MoreToExploreSection() {
   const { feed, mood, enabled } = useDiscover();
   const { entries } = useLog();
+  const switches = useSectionSwitches();
+  const seedsOn = isRowOn('more:taste-seeds', switches);
+  const becauseOn = isRowOn('more:because-you-loved', switches);
   const deck = useDeck();
   const fits = (e: { genres: string[] }) => matchesMood(e.genres, mood);
   const watched = entries.filter((e) => e.status === 'watched' && fits(e));
   const watchlist = entries.filter((e) => e.status === 'watchlist' && fits(e));
   const party = (title: string, films: PartyFilm[]) => launchParty(title, films);
-  const rows = feed.rows.filter((r) => !(enabled.has('made-for-you') && typeof r !== 'string' && r.id === 'top-picks'));
+  const rows = feed.rows.filter((r) => !(enabled.has('made-for-you') && typeof r !== 'string' && r.id === 'top-picks') && !(!becauseOn && typeof r !== 'string' && r.id.startsWith('because-')));
 
   return (
     <View style={styles.wrap}>
       <Text style={styles.title} accessibilityRole="header">More to Explore</Text>
-      <View style={styles.seeds}><SeedsCard /></View>
+      {seedsOn ? <View style={styles.seeds}><SeedsCard /></View> : null}
       {deck.length ? (
         <FeedShelf row={{ id: 'party-deck', title: 'Your Party Deck', films: deck, caption: 'year' }} seeAll={false}
           onParty={(r) => { party('Your Party Deck', r.films.map(fromFeed)); clearDeck(); }} />
