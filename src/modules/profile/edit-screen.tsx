@@ -3,7 +3,7 @@ import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { colors, haptics, ListGroup, ListRow, PressableScale, radius, size, space, type } from '@/design';
+import { colors, haptics, imageCache, ListGroup, ListRow, PressableScale, radius, size, space, type } from '@/design';
 import { useAccount } from '@/lib/account';
 
 import { Avatar } from './avatar';
@@ -64,7 +64,7 @@ export function EditProfileScreen() {
           <ListRow title="Banner" subtitle={profile.banner?.title ?? 'Your highest-rated film'}
             onPress={() => router.push({ pathname: '/profile/pick', params: { mode: 'banner' } })}
             leading={<View style={styles.bannerThumb}>
-              {profile.banner ? <Image source={profile.banner.backdrop} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+              {profile.banner ? <Image cachePolicy={imageCache} source={profile.banner.backdrop} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
             </View>} />
           <ListRow title="Favorites" subtitle={`${filled} of 5 chosen`} onPress={() => router.push('/profile/favourites')} />
           {profile.banner ? <ListRow title="Use Automatic Banner" haptic="select" onPress={() => setProfile({ banner: null })} /> : null}
