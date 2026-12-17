@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, haptics, PressableScale, radius, space, TILE_PRESS_SCALE, type } from '@/design';
+import { Button, colors, haptics, PressableScale, radius, space, TILE_PRESS_SCALE, type } from '@/design';
 import { imdbIdFor, tmdb, TMDB_IMG } from '@/modules/film-core';
 
 type Credit = { id: number; title?: string; release_date?: string; poster_path?: string | null; vote_count?: number; job?: string; character?: string };
@@ -41,6 +41,7 @@ export function PersonScreen() {
   const [data, setData] = useState<Loaded | null>(null);
   const [bioOpen, setBioOpen] = useState(false);
   const [opening, setOpening] = useState<number | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -48,7 +49,7 @@ export function PersonScreen() {
       if (!cancelled) setData({ id, person, films: person ? filmsOf(person) : [] });
     });
     return () => { cancelled = true; };
-  }, [id]);
+  }, [id, attempt]);
 
   const open = async (film: Film) => {
     if (opening) return;
@@ -96,7 +97,12 @@ export function PersonScreen() {
           columnWrapperStyle={{ gap, paddingHorizontal: space.xl }}
           contentContainerStyle={{ gap: 16, paddingBottom: insets.bottom + 40 }}
           initialNumToRender={12} windowSize={7}
-          ListEmptyComponent={<Text style={[type.subheadline, styles.empty]}>{person ? 'No films found.' : 'Could not load this person.'}</Text>}
+          ListEmptyComponent={person ? <Text style={[type.subheadline, styles.empty]}>No films found.</Text> : (
+            <View style={styles.offline}>
+              <Text style={[type.subheadline, styles.empty]}>Couldn’t load this page. Check your connection.</Text>
+              <Button title="Try Again" variant="secondary" onPress={() => { setData(null); setAttempt((a) => a + 1); }} />
+            </View>
+          )}
           renderItem={({ item }) => (
             <PressableScale haptic="tap" scale={TILE_PRESS_SCALE} style={{ width: tileW }} onPress={() => open(item)}
               accessibilityRole="button" accessibilityLabel={`${item.title} ${item.year}`}>
@@ -129,4 +135,5 @@ const styles = StyleSheet.create({
   tileTitle: { ...type.footnote, fontWeight: '600', color: colors.text, marginTop: 6 },
   tileMeta: { ...type.caption, fontWeight: '400' },
   empty: { textAlign: 'center', marginTop: 20 },
+  offline: { alignItems: 'center', gap: 16, paddingHorizontal: space.xl },
 });

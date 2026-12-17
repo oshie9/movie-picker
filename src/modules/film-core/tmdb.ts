@@ -3,7 +3,12 @@
  * `/find` (IMDb id to TMDB id) plus one `/movie` call with videos, credits and images appended,
  * cached in memory for the session so every module on the page reuses the same request.
  */
+import Storage from 'expo-sqlite/kv-store';
+
 const TMDB_KEY = process.env.EXPO_PUBLIC_TMDB_KEY;
+/** Saved on the phone so a film page opens with its extras at once, even offline. */
+const CACHE_PREFIX = 'film-page:extras:v1:';
+const CACHE_DAYS = 7;
 const TMDB_URL = 'https://api.themoviedb.org/3';
 export const TMDB_IMG = 'https://image.tmdb.org/t/p';
 
@@ -89,13 +94,41 @@ async function load(imdbID: string): Promise<FilmExtras | null> {
 
 const cache = new Map<string, Promise<FilmExtras | null>>();
 
+type Saved = { at: number; value: FilmExtras };
+
+/** The saved copy, fresh or not (a stale copy still beats a blank page offline). */
+export function savedExtras(imdbID: string): { value: FilmExtras; fresh: boolean } | null {
+  try {
+    const raw = Storage.getItemSync(CACHE_PREFIX + imdbID);
+    if (!raw) return null;
+    const { at, value } = JSON.parse(raw) as Saved;
+    return { value, fresh: Date.now() - at < CACHE_DAYS * 864e5 };
+  } catch {
+    return null;
+  }
+}
+
+function save(imdbID: string, value: FilmExtras) {
+  try {
+    Storage.setItemSync(CACHE_PREFIX + imdbID, JSON.stringify({ at: Date.now(), value } satisfies Saved));
+  } catch {
+    // A full cache only costs a refetch.
+  }
+}
+
 export function filmExtras(imdbID: string) {
   let p = cache.get(imdbID);
   if (!p) {
-    p = load(imdbID);
+    const saved = savedExtras(imdbID);
+    p = saved?.fresh
+      ? Promise.resolve(saved.value)
+      : load(imdbID).then((r) => {
+        if (r) save(imdbID, r);
+        // Offline: fall back to an old copy; a failed lookup is retried next time the page opens.
+        else cache.delete(imdbID);
+        return r ?? saved?.value ?? null;
+      });
     cache.set(imdbID, p);
-    // A failed lookup (offline) may be retried next time the page opens.
-    p.then((r) => { if (!r) cache.delete(imdbID); });
   }
   return p;
 }
