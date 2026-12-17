@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 
+import { Doors } from '../doors';
 import { CuratedListsSection } from './curated-lists';
 import { DecadesSection } from './decades';
 import { GenresSection } from './genres';
@@ -31,6 +32,8 @@ export const DISCOVER_SECTIONS: DiscoverSection[] = [
   { id: 'decades', title: 'Explore by Decade', component: DecadesSection, defaultOn: true },
   { id: 'genres', title: 'Browse Genres', component: GenresSection, defaultOn: true },
   { id: 'more-to-explore', title: 'More to Explore', component: MoreToExploreSection, defaultOn: true },
+  // The old "Explore by Decade and Country" doors (PR 71). Off by default: Explore by Decade covers it.
+  { id: 'decade-country-doors', title: 'Decade and Country Doors', component: Doors, defaultOn: false },
 ];
 
 export const isSectionOn = (s: DiscoverSection, switches: Record<string, boolean>) => switches[s.id] ?? s.defaultOn;

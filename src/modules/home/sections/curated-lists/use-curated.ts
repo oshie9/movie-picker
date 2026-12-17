@@ -8,10 +8,10 @@ import { vibeById, VIBES, type Vibe } from './vibes';
 /** One curated list on this open. Its id rebuilds the same list anywhere: `curated:<vibe>:<count>:<seed>`. */
 export type CuratedPick = { id: string; vibe: Vibe; count: number; seed: number };
 
-/** 3 to 5 vibes for this open, each with its own random length (15 to 40). */
+/** 10 to 12 vibes for this open, each with its own random length (15 to 40). */
 export function drawCurated(seed: number): CuratedPick[] {
   const random = rng(seed ^ 0xc0ffee);
-  const n = 3 + Math.floor(random() * 3);
+  const n = 10 + Math.floor(random() * 3);
   return weightedShuffle(VIBES, () => 1, random).slice(0, n).map((vibe) => {
     const count = 15 + Math.floor(random() * 26);
     return { id: `curated:${vibe.id}:${count}:${seed}`, vibe, count, seed };

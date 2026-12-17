@@ -305,13 +305,28 @@ export async function hiddenGems(genreIds: number[]): Promise<TmdbFilm[]> {
 export const GENRE_NAMES: Record<number, string> = GENRES;
 export const GENRE_IDS: Record<string, number> = Object.fromEntries(Object.entries(GENRES).map(([id, name]) => [name, Number(id)]));
 
-export type FilmFacts = { runtimeMinutes: number | null; certification: string | null };
+export type FilmFacts = {
+  runtimeMinutes: number | null;
+  certification: string | null;
+  /** TMDB's tagline, else the first sentence of the overview. Null when neither exists. */
+  logline: string | null;
+};
+
+/** The first sentence of an overview, trimmed to about 140 characters. */
+function firstSentence(text: string): string | null {
+  const t = text.trim();
+  if (!t) return null;
+  const m = t.match(/^.{20,}?[.!?](?=\s|$)/);
+  const s = (m ? m[0] : t).trim();
+  return s.length > 140 ? `${s.slice(0, 137).replace(/\s+\S*$/, '')}…` : s;
+}
 
 /** Runtime and US age rating from TMDB alone (no OMDb), cached 30 days. Used by Pick of the Day. */
 export async function filmFacts(tmdbId: number): Promise<FilmFacts> {
-  type Raw = { runtime?: number | null; release_dates?: { results?: { iso_3166_1: string; release_dates: { certification?: string }[] }[] } };
+  type Raw = { runtime?: number | null; tagline?: string | null; overview?: string | null; release_dates?: { results?: { iso_3166_1: string; release_dates: { certification?: string }[] }[] } };
   const data = await cachedGet<Raw>(`/movie/${tmdbId}`, { append_to_response: 'release_dates' }, 30 * DAY);
   const us = data?.release_dates?.results?.find((r) => r.iso_3166_1 === 'US');
   const cert = us?.release_dates.map((d) => d.certification?.trim()).find(Boolean) ?? null;
-  return { runtimeMinutes: data?.runtime || null, certification: cert };
+  const logline = data?.tagline?.trim() || firstSentence(data?.overview ?? '');
+  return { runtimeMinutes: data?.runtime || null, certification: cert, logline };
 }

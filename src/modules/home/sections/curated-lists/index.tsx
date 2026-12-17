@@ -7,7 +7,7 @@ import { useDiscover } from '../context';
 import { CuratedCard } from './card';
 import { drawCurated } from './use-curated';
 
-/** Curated Lists: 3 to 5 hand-feeling collections, a new set on every open. Swipe through, tap to open. */
+/** Curated Lists: 10 to 12 hand-feeling collections, a new set on every open. Swipe through, tap to open. */
 export function CuratedListsSection() {
   const { seed } = useDiscover();
   const { width } = useWindowDimensions();
