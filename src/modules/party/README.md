@@ -12,7 +12,8 @@ Owns the **Party** tab and the pages it opens:
     while a party runs: no edge-swipe back, and the ✕ asks before ending.
   - `session.ts`: saves the party after every swipe (`party:local-session`, 12 h) and offers
     "Continue Your Party?" next time the screen opens.
-  - `setup-flow.tsx`: one question per screen (names, film count 10–50, genres, time budget, options).
+  - `setup-flow.tsx`: one question per screen (names, film count 10–50, genres, time budget, options): large SF Pro
+    title over a glass icon, glass option tiles (selected = warm white), spring progress dots, warm-white Continue pill.
     Settings remembered under `party:local-settings`.
   - `deck.ts`: up to 40% watchlist, up to 40% TMDB recommendations for top-rated films, the rest
     well-rated films in the chosen genres, plus an optional wildcard. Each player gets their own shuffle.
@@ -26,8 +27,13 @@ Owns the **Party** tab and the pages it opens:
 - `swipe-deck.tsx`: the shared swipe stack used by both party kinds. Gestures and motion run on the
   UI thread (Gesture Handler v3 + Reanimated), and which card is on top is tracked there too, so the
   next card is promoted in the same frame the last one leaves. Active card with a warm rim (green or
-  red as it heads off), two cards fanned behind it, glass ✕ and glowing heart buttons, tap a card for
-  the plot sheet, double-tap to love.
+  red as it heads off), two cards fanned behind it, glass ✕ and glowing heart buttons, three mood tags on
+  each card, tap a card for the details sheet, double-tap to love.
+- `details-sheet.tsx`: the details sheet (swipe deck and final pick): year, content rating, runtime, genres,
+  IMDb / Rotten Tomatoes / Metacritic, moods, plot, trailer, director and stars, Where to Watch (TMDB
+  providers for the phone's region), Seen It (you and friends, from the shared logs), cast row.
+- `landing/carousel.tsx`: centre poster sharp; the others blur and dim by distance (two pre-blurred
+  copies cross-faded on the UI thread) and melt into the room at the sides.
 - `room-screen.tsx`: the online party (`/room/[id]`): lobby, swiping, match, shortlist. Edge-swipe back is off while swiping.
 
 Built on the shared design system (`@/design`): colours, type (SF Pro), springs, haptics, Button,

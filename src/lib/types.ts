@@ -21,6 +21,8 @@ export type FilmDetails = {
   logline: string | null;
   imdbRating: string | null;
   rottenTomatoes: string | null;
+  /** Metacritic score out of 100 ("74"), from OMDb. Optional: older saved films don't have it. */
+  metacritic?: string | null;
   poster: string | null;
   backdrop: string | null;
 };

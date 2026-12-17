@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState, type ComponentType, type ReactElement } from 'react';
 import {
-  Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View,
+  Pressable, StyleSheet, Text, useWindowDimensions, View,
   type LayoutChangeEvent, type ViewProps,
 } from 'react-native';
 import {
@@ -15,14 +15,12 @@ import Animated, {
   Easing, interpolate, withDelay, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import { colors, haptics, imageCache, prefetchImages, RatingsRow, space, spring } from '@/design';
-import { formatRuntime, getFilm } from '@/lib/api';
-import { CastRow } from '@/modules/film-cast';
-import { TrailerPill } from '@/modules/film-trailer';
+import { getFilm } from '@/lib/api';
 
+import { DetailsSheet } from './details-sheet';
 import { MoodPills, moodsFor, runtimeText, useFilmFacts } from './film-facts';
 
 /** A film on a swipe card. Online parties and pass-the-phone parties both map their films to this. */
@@ -393,7 +391,7 @@ function Card({ film, width, height, screenW, threshold, stack, dragX, dragY, pr
   const minutes = film.runtimeMinutes ?? facts?.runtimeMinutes;
   const meta = [film.year, runtimeText(minutes), genre].filter(Boolean).join('  ·  ');
   const summary = film.overview ?? facts?.summary ?? null;
-  const moods = moodsFor(genres, minutes, facts?.imdbRating);
+  const moods = moodsFor(genres, minutes, facts?.imdbRating, { max: 3, year: film.year });
   const shape = { width, height, borderRadius: 22 };
 
   return (
@@ -451,50 +449,8 @@ function Card({ film, width, height, screenW, threshold, stack, dragX, dragY, pr
   );
 }
 
-/** The full details as an iOS sheet: backdrop, title, details and plot. Opens with a tap on the card. */
-export function DetailsSheet({ film, plot, onClose }: { film: DeckFilm | null; plot: string | null; onClose: () => void }) {
-  const insets = useSafeAreaInsets();
-  const facts = useFilmFacts(film ? { imdbID: film.imdbID, tmdbId: film.tmdbId } : null);
-  const minutes = film?.runtimeMinutes ?? facts?.runtimeMinutes ?? null;
-  const moods = film ? moodsFor(film.genres.length ? film.genres : facts?.genres ?? [], minutes, facts?.imdbRating) : [];
-  const imdbID = film?.imdbID ?? facts?.imdbID ?? null;
-  const meta = film
-    ? [film.year, (film.genres.length ? film.genres : facts?.genres ?? []).join(', '), formatRuntime(minutes)].filter(Boolean).join(' · ')
-    : '';
-  return (
-    <Modal visible={!!film} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      {film ? (
-        <View style={styles.sheet}>
-          <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
-            <View style={styles.sheetArt}>
-              {film.backdrop || film.poster ? (
-                <Image cachePolicy={imageCache} source={film.backdrop ?? film.poster} style={StyleSheet.absoluteFill} contentFit="cover" />
-              ) : null}
-              <LinearGradient colors={['rgba(28,28,30,0)', '#1C1C1E']} locations={[0.4, 1]} style={StyleSheet.absoluteFill} />
-            </View>
-            <View style={styles.sheetBody}>
-              {film.wildcard ? <Text style={styles.eyebrow}>WILDCARD · A HIDDEN GEM FOR YOU</Text>
-                : film.reason ? <Text style={styles.eyebrow}>{film.reason.toUpperCase()}</Text> : null}
-              <Text style={styles.sheetTitle}>{film.title}</Text>
-              {meta ? <Text style={styles.sheetMeta}>{meta}</Text> : null}
-              <View style={styles.sheetRow}>
-                <RatingsRow imdb={facts?.imdbRating} rottenTomatoes={facts?.rottenTomatoes} />
-              </View>
-              {moods.length ? <View style={styles.sheetMoods}><MoodPills moods={moods} /></View> : null}
-              <Text style={styles.sheetPlot}>{plot ?? facts?.summary ?? 'No summary available.'}</Text>
-              {imdbID ? <View style={styles.sheetTrailer}><TrailerPill imdbID={imdbID} /></View> : null}
-            </View>
-            {imdbID ? <View style={styles.sheetCast}><CastRow imdbID={imdbID} /></View> : null}
-          </ScrollView>
-          <Pressable onPress={onClose} style={styles.sheetClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
-            <BlurView intensity={40} tint="systemChromeMaterialDark" style={StyleSheet.absoluteFill} />
-            <SymbolView name="xmark" size={14} weight="bold" tintColor={colors.text} />
-          </Pressable>
-        </View>
-      ) : null}
-    </Modal>
-  );
-}
+/** The details sheet lives in its own file; re-exported so existing imports keep working. */
+export { DetailsSheet };
 
 /**
  * A soft blur that fades in at the edge the card is heading for, with a faint tint
@@ -553,19 +509,5 @@ const styles = StyleSheet.create({
   hint: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, paddingTop: 14, paddingBottom: 6 },
   hintText: { fontSize: 15, color: colors.textTertiary },
   eyebrow: { fontSize: 11, fontWeight: '600', letterSpacing: 0.6, color: colors.textSecondary },
-  sheet: { flex: 1, backgroundColor: '#1C1C1E' },
-  sheetArt: { height: 260 },
-  sheetBody: { paddingHorizontal: space.xl, gap: 6, marginTop: -24 },
-  sheetTitle: { fontSize: 30, lineHeight: 35, fontWeight: '800', letterSpacing: -0.5, color: colors.text },
-  sheetMeta: { fontSize: 14, color: colors.textSecondary, marginTop: 2 },
-  sheetRow: { marginTop: space.sm, alignItems: 'flex-start' },
-  sheetMoods: { marginTop: space.sm, alignItems: 'flex-start' },
-  sheetTrailer: { marginTop: space.lg, alignItems: 'flex-start' },
-  sheetCast: { marginTop: space.xl },
-  sheetPlot: { fontSize: 17, lineHeight: 24, color: '#E5E5EA', marginTop: space.md },
-  sheetClose: {
-    position: 'absolute', top: 14, right: 16, width: 30, height: 30, borderRadius: 15, overflow: 'hidden',
-    alignItems: 'center', justifyContent: 'center',
-  },
 });
 
