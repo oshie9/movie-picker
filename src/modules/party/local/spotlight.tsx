@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Linking, Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withSpring, withTiming,
@@ -22,7 +22,7 @@ import { openAddToList } from '@/modules/lists';
 import { WhereToWatch } from '../details-sheet';
 import { runtimeText, useFilmFacts } from '../film-facts';
 import { imdbIdFor } from './deck';
-import type { Winner } from './reveal';
+import { Reveal, type Winner } from './reveal';
 
 // The beats, in ms after the screen appears. Each one starts before the last has fully settled, so
 // nothing waits and nothing jumps.
@@ -168,10 +168,15 @@ export function Spotlight({ winner }: { winner: Winner }) {
   }));
   const glowStyle = useAnimatedStyle(() => ({ opacity: 0.15 + 0.85 * lit.get() + 0.6 * bloom.get() }));
   const writeStyle = useAnimatedStyle(() => ({ width: titleW * write.get(), opacity: interpolate(write.get(), [0, 0.2], [0, 1], 'clamp') }));
-  const rise = (v: SharedValue<number>, by: number) => ({
-    opacity: v.get(),
-    transform: [{ translateY: (1 - v.get()) * by }],
-  });
+  // Runs on the UI thread inside useAnimatedStyle, so it must be a worklet (calling a plain JS
+  // function there crashes the app).
+  const rise = (v: SharedValue<number>, by: number) => {
+    'worklet';
+    return {
+      opacity: v.get(),
+      transform: [{ translateY: (1 - v.get()) * by }],
+    };
+  };
   const metaStyle = useAnimatedStyle(() => rise(metaIn, 8));
   const namesStyle = useAnimatedStyle(() => rise(namesIn, 6));
   const actionsStyle = useAnimatedStyle(() => rise(actionsIn, 22));
@@ -246,6 +251,27 @@ export function Spotlight({ winner }: { winner: Winner }) {
       </Modal>
     </View>
   );
+}
+
+/**
+ * The Spotlight with a safety net: if anything in it throws, the old pedestal reveal shows instead,
+ * so locking in a film never ends in a crash.
+ */
+export function SafeSpotlight({ winner }: { winner: Winner }) {
+  return <Fallback fallback={<Reveal winner={winner} />}><Spotlight winner={winner} /></Fallback>;
+}
+
+class Fallback extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: Error) {
+    console.error('[party] Spotlight failed, showing the classic reveal', error);
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
 }
 
 /** One person at the table: a glass bubble with their initial. Pickers get a soft warm ring. */
