@@ -58,6 +58,7 @@ export function profileStats(entries: LogEntry[]) {
     avg,
     hours: Math.round(minutes / 60),
     thisYear: dates.filter((d) => d.startsWith(year)).length,
+    reviews: entries.filter((e) => e.review?.text).length,
     fiveStars: rated.filter((e) => e.rating === 5).length,
     favouriteGenre: top(genres),
     topGenres: [...genres.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5),

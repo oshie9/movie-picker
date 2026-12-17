@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, ListGroup, ListRow, radius, space, type } from '@/design';
 import { starString } from '@/lib/store';
+import { ReviewSnippet } from '@/modules/reviews';
 
 import type { ProfileStats } from './stats';
 
@@ -18,6 +19,7 @@ export function RecentlyLogged({ recent }: { recent: ProfileStats['recent'] }) {
   return (
     <ListGroup>
       {recent.map(({ entry, date }) => (
+        <View key={entry.imdbID}>
         <ListRow key={entry.imdbID} title={entry.title} subtitle={entry.year}
           onPress={() => router.push(`/film/${entry.imdbID}`)}
           leading={<View style={styles.thumb}>
@@ -30,6 +32,8 @@ export function RecentlyLogged({ recent }: { recent: ProfileStats['recent'] }) {
             </View>
             <SymbolView name="chevron.right" size={13} weight="semibold" tintColor={colors.textTertiary} />
           </View>} />
+        {entry.review ? <View style={styles.review}><ReviewSnippet entry={entry} /></View> : null}
+        </View>
       ))}
     </ListGroup>
   );
@@ -78,6 +82,7 @@ export function StatsSection({ s }: { s: ProfileStats }) {
         <Row icon="megaphone" title="Most-Watched Director" value={s.topDirector ? `${s.topDirector[0]} · ${s.topDirector[1]}` : '–'} />
         <Row icon="hourglass" title="Top Decade" value={s.topDecade?.[0] ?? '–'} />
         <Row icon="globe" title="Countries Explored" value={String(s.countries)} />
+        <Row icon="square.and.pencil" title="Reviews Written" value={String(s.reviews)} />
       </ListGroup>
 
       {s.topGenres.length ? (
@@ -109,6 +114,7 @@ export function StatsSection({ s }: { s: ProfileStats }) {
 }
 
 const styles = StyleSheet.create({
+  review: { paddingLeft: 92, paddingRight: space.lg, paddingBottom: space.md, marginTop: -4 },
   empty: { paddingVertical: space.md },
   thumb: { width: 64, height: 40, borderRadius: 6, overflow: 'hidden', backgroundColor: colors.surfaceRaised, marginVertical: 2 },
   trailing: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

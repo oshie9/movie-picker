@@ -54,6 +54,7 @@ export default function RootLayout() {
           <Stack.Screen name="friend/[id]" options={pageHeader} />
           <Stack.Screen name="room/[id]" options={pageHeader} />
           <Stack.Screen name="profile" options={{ presentation: 'modal', headerShown: false }} />
+          <Stack.Screen name="review/[id]" options={{ presentation: 'fullScreenModal', headerShown: false }} />
         </Stack>
         </AccountProvider>
       </LogProvider>
