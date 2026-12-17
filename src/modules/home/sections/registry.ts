@@ -37,3 +37,15 @@ export const DISCOVER_SECTIONS: DiscoverSection[] = [
 ];
 
 export const isSectionOn = (s: DiscoverSection, switches: Record<string, boolean>) => switches[s.id] ?? s.defaultOn;
+
+/**
+ * Switches for single rows inside More to Explore. Same store and Settings list as the sections;
+ * the row's own code stays, it is just hidden while its switch is off.
+ */
+export const MORE_TO_EXPLORE_ROWS = [
+  { id: 'more:taste-seeds', title: 'Taste Seeds Card', defaultOn: false },
+  { id: 'more:because-you-loved', title: 'Because You Loved Rows', defaultOn: false },
+] as const;
+
+export const isRowOn = (id: string, switches: Record<string, boolean>) =>
+  switches[id] ?? MORE_TO_EXPLORE_ROWS.find((r) => r.id === id)?.defaultOn ?? true;
