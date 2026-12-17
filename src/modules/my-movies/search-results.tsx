@@ -8,6 +8,8 @@ import { starString, useLog } from '@/lib/store';
 import type { LogEntry, SearchResult } from '@/lib/types';
 import { isOfflineError, peekSearch, searchFilms } from '@/modules/search';
 
+import { sized } from './poster-card';
+
 /**
  * Forgiving film search results (logic from the Search module). Same plain list layout as before,
  * with the shared design system's type, colours and press spring + haptic. Backs both the Search
@@ -75,7 +77,7 @@ export function SearchResults({ query }: { query: string }) {
               accessibilityLabel={`${item.title}${item.year ? `, ${item.year}` : ''}`}
             >
               <View style={styles.thumb}>
-                {item.poster ? <Image source={item.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
+                {item.poster ? <Image source={sized(item.poster, 56)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} cachePolicy="memory-disk" recyclingKey={item.imdbID} /> : null}
               </View>
               <View style={styles.text}>
                 <Text style={type.headline} numberOfLines={2}>{item.title}</Text>

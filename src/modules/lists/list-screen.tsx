@@ -13,11 +13,21 @@ import { startPartyWithFilms, type DeckFilm } from '@/modules/party';
 import { AddFilmsSheet } from './add-films-sheet';
 import { ListCoverArt } from './cover';
 import { ListEditor } from './editor-sheet';
+import { ListsErrorBoundary } from './error-boundary';
 import { ReorderList } from './reorder-list';
 import { deleteList, removeFilm, reorderFilms, updateList, useList, type ListFilm } from './store';
 
 /** One list: stacked cover, name, Start a Party, Add Films, and the films to drag into order. */
+/** A list's page, wrapped so an error shows a message instead of a blank page. */
 export function ListScreen() {
+  return (
+    <ListsErrorBoundary>
+      <ListPage />
+    </ListsErrorBoundary>
+  );
+}
+
+function ListPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const list = useList(id);
   const { get } = useLog();
