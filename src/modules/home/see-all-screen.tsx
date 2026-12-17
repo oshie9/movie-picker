@@ -4,12 +4,18 @@ import { FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-nat
 import { colors, space } from '@/constants/theme';
 
 import { Poster } from './poster';
+import { PosterMenuProvider, usePosterMenu } from './poster-menu';
 import { getFeedRow } from './use-home-feed';
 
 const COLUMNS = 3;
 
 /** "See All" for a Home row: the full list as a poster grid. */
 export function HomeRowScreen() {
+  return <PosterMenuProvider><RowGrid /></PosterMenuProvider>;
+}
+
+function RowGrid() {
+  const menu = usePosterMenu();
   const { row: rowId } = useLocalSearchParams<{ row: string }>();
   const { width } = useWindowDimensions();
   const row = getFeedRow(rowId);
@@ -38,7 +44,8 @@ export function HomeRowScreen() {
           keyExtractor={(f) => String(f.tmdbId)}
           renderItem={({ item }) => (
             <Poster tmdbId={item.tmdbId} title={item.title} poster={item.poster} width={tile}
-              caption={row.caption === 'because' && item.because ? `Like ${item.because.title}` : item.year} />
+              caption={item.outside ? 'Something different' : row.caption === 'because' && item.because ? `Like ${item.because.title}` : item.year}
+              onLongPress={menu ? () => menu.open(item) : undefined} />
           )}
         />
       ) : (

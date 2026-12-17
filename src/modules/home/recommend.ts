@@ -35,7 +35,7 @@ export function tasteWeight(e: LogEntry, now = Date.now()): number {
 }
 
 /** The films we fetch related titles for: your strongest likes, plus a few clear dislikes. */
-export function pickSeeds(entries: LogEntry[], maxLikes = 10, maxDislikes = 3): Seed[] {
+export function pickSeeds(entries: LogEntry[], maxLikes = 15, maxDislikes = 3): Seed[] {
   const now = Date.now();
   const watched = entries
     .filter((e) => e.status === 'watched')

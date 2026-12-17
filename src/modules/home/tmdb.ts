@@ -119,19 +119,20 @@ export async function imdbIdFor(tmdbId: number): Promise<string | null> {
 
 /**
  * Films related to one film, best match first. Uses TMDB's "recommendations" (what people who liked
- * this film also liked) and tops up with "similar" (same genres and keywords) when that list is short.
+ * this film also liked, two pages for a bigger pool) and tops up with "similar" when that is short.
  * Saved for 3 days.
  */
 export async function relatedTo(tmdbId: number): Promise<TmdbFilm[]> {
-  const key = `home:related:v1:${tmdbId}`;
+  const key = `home:related:v2:${tmdbId}`;
   const cached = readCache<TmdbFilm[]>(key, 3 * DAY);
   if (cached) return cached;
-  const recs = await get<{ results?: RawMovie[] }>(`/movie/${tmdbId}/recommendations`);
-  if (!recs) return [];
-  let raw = (recs.results ?? []).filter(usable);
-  if (raw.length < 12) {
+  const pages = await Promise.all([1, 2].map((page) =>
+    get<{ results?: RawMovie[] }>(`/movie/${tmdbId}/recommendations`, { page: String(page) })));
+  if (!pages[0]) return [];
+  const seen = new Set<number>();
+  let raw = pages.flatMap((p) => p?.results ?? []).filter((m) => usable(m) && !seen.has(m.id) && !!seen.add(m.id));
+  if (raw.length < 20) {
     const similar = await get<{ results?: RawMovie[] }>(`/movie/${tmdbId}/similar`);
-    const seen = new Set(raw.map((m) => m.id));
     raw = raw.concat((similar?.results ?? []).filter((m) => usable(m) && !seen.has(m.id)));
   }
   const films = raw.filter((m) => m.id !== tmdbId).map(toFilm);
@@ -141,12 +142,12 @@ export async function relatedTo(tmdbId: number): Promise<TmdbFilm[]> {
 
 /** This week's most talked-about films, for people who have not rated anything yet. Saved for 1 day. */
 export async function trendingFilms(): Promise<TmdbFilm[]> {
-  const key = 'home:trending:v1';
+  const key = 'home:trending:v2';
   const cached = readCache<TmdbFilm[]>(key, DAY);
   if (cached) return cached;
-  const data = await get<{ results?: RawMovie[] }>('/trending/movie/week');
-  if (!data) return [];
-  const films = (data.results ?? []).filter(usable).map(toFilm);
+  const pages = await Promise.all([1, 2].map((page) => get<{ results?: RawMovie[] }>('/trending/movie/week', { page: String(page) })));
+  if (!pages[0]) return [];
+  const films = pages.flatMap((p) => p?.results ?? []).filter(usable).map(toFilm);
   writeCache(key, films);
   return films;
 }
@@ -207,29 +208,30 @@ const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
 /** Films released in the last 3 months that people are watching. Saved for 1 day. */
 export async function newReleases(): Promise<TmdbFilm[]> {
-  const key = 'home:new-releases:v1';
+  const key = 'home:new-releases:v2';
   const cached = readCache<TmdbFilm[]>(key, DAY);
   if (cached) return cached;
   const now = new Date();
-  const data = await get<{ results?: RawMovie[] }>('/discover/movie', {
+  const pages = await Promise.all([1, 2].map((page) => get<{ results?: RawMovie[] }>('/discover/movie', {
+    page: String(page),
     'primary_release_date.gte': isoDay(new Date(now.getTime() - 90 * DAY)),
     'primary_release_date.lte': isoDay(now),
     sort_by: 'popularity.desc',
     'vote_count.gte': '40',
     include_adult: 'false',
-  });
-  if (!data) return [];
-  const films = (data.results ?? []).filter(usable).map(toFilm);
+  })));
+  if (!pages[0]) return [];
+  const films = pages.flatMap((p) => p?.results ?? []).filter(usable).map(toFilm);
   writeCache(key, films);
   return films;
 }
 
 /** Highly rated films few people have seen, in the given TMDB genre ids. Saved for 3 days. */
 export async function hiddenGems(genreIds: number[]): Promise<TmdbFilm[]> {
-  const key = `home:gems:v1:${genreIds.join('-')}`;
+  const key = `home:gems:v2:${genreIds.join('-')}`;
   const cached = readCache<TmdbFilm[]>(key, 3 * DAY);
   if (cached) return cached;
-  const pages = await Promise.all([1, 2].map((page) => get<{ results?: RawMovie[] }>('/discover/movie', {
+  const pages = await Promise.all([1, 2, 3].map((page) => get<{ results?: RawMovie[] }>('/discover/movie', {
     with_genres: genreIds.join('|'),
     'vote_average.gte': '7.2',
     'vote_count.gte': '150',
