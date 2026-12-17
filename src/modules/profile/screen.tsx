@@ -6,11 +6,12 @@ import { StretchyHeader, useStretchyScroll } from '@/components/stretchy-header'
 import { colors, GlassSurface, IconButton, PressableScale, size, space, type } from '@/design';
 import { useAccount } from '@/lib/account';
 import { useLog } from '@/lib/store';
+import { achievementCount, AchievementsRow } from '@/modules/achievements';
 
 import { Avatar } from './avatar';
 import { CountUp } from './count-up';
 import { choosePhoto } from './photo';
-import { AchievementsEmpty, RecentlyLogged, StatsSection } from './sections';
+import { RecentlyLogged, StatsSection } from './sections';
 import { profileStats } from './stats';
 import { useProfile } from './store';
 import { TopFive } from './top-five';
@@ -78,14 +79,14 @@ export function ProfileScreen() {
           <Stat label="Films Watched"><CountUp value={s.films} style={styles.statValue} /></Stat>
           <Stat label="Average Rating">{s.avg != null ? <CountUp value={s.avg} decimals={1} style={styles.statValue} /> : <Text style={styles.statValue}>–</Text>}</Stat>
           <Stat label="Watch Time"><CountUp value={s.hours} suffix="h" style={styles.statValue} /></Stat>
-          <Stat label="Achievements" last><CountUp value={0} style={styles.statValue} /></Stat>
+          <Stat label="Achievements" last><CountUp value={achievementCount(entries)} style={styles.statValue} /></Stat>
         </View>
 
         <Section title="Favorites" action={{ label: 'Edit', onPress: () => router.push('/profile/favourites') }}>
           <TopFive films={profile.top5} />
         </Section>
         <Section title="Recently Logged" inset><RecentlyLogged recent={s.recent} /></Section>
-        <Section title="Achievements" inset><AchievementsEmpty /></Section>
+        <Section title="Achievements"><AchievementsRow /></Section>
         <Section title="Stats" inset><StatsSection s={s} /></Section>
       </Animated.ScrollView>
 
