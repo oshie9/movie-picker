@@ -77,7 +77,7 @@ export function PickScreen() {
   const header = (
     <View style={styles.header}>
       {!banner && profile.top5[slot] ? (
-        <Button title={`Remove from Top 5`} variant="secondary" icon="minus.circle" haptic="press"
+        <Button title={'Remove from Favorites'} variant="secondary" icon="minus.circle" haptic="press"
           onPress={() => { pinFilm(slot, null); router.back(); }} style={{ marginBottom: space.lg }} />
       ) : null}
       {note ? <Text style={[type.footnote, { color: colors.danger, marginBottom: space.md }]}>{note}</Text> : null}
