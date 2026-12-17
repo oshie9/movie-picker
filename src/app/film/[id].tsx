@@ -5,11 +5,14 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedRef, useScrollOffset } from 'react-native-reanimated';
 
-import { StarRating } from '@/components/star-rating';
 import { Button, colors, IconButton, PressableScale, radius, RatingsRow, space, type } from '@/design';
 import { formatRuntime, getFilm } from '@/lib/api';
 import { useLog, viewingsOf } from '@/lib/store';
 import type { FilmDetails } from '@/lib/types';
+import { CastRow } from '@/modules/film-cast';
+import { RatingCard } from '@/modules/film-rating';
+import { StillsGallery } from '@/modules/film-stills';
+import { TrailerPill } from '@/modules/film-trailer';
 import { MoreLikeThis, StretchyBackdrop, TitleArt } from '@/modules/home';
 import { ReviewSection } from '@/modules/reviews';
 
@@ -80,6 +83,7 @@ function FilmBody({ film }: { film: FilmDetails }) {
           <Text style={styles.meta}>{meta}</Text>
           <View style={styles.ratings}>
             <RatingsRow imdb={film.imdbRating} rottenTomatoes={film.rottenTomatoes} />
+            <TrailerPill imdbID={film.imdbID} />
           </View>
         </View>
       </View>
@@ -103,16 +107,15 @@ function FilmBody({ film }: { film: FilmDetails }) {
         </View>
         {entry && watched ? <Rewatch count={viewingsOf(entry).length} onPress={() => addViewing(film)} /> : null}
 
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <Text style={styles.cardTitle}>Your rating</Text>
-            <Text style={styles.cardValue}>{entry?.rating ? `${entry.rating} / 5` : 'Not rated'}</Text>
-          </View>
-          <StarRating value={entry?.rating ?? null} onChange={(rating) => update(film, { rating, status: 'watched' })} size={52} />
-          <Text style={styles.hint}>Tap the left half of a star for a half rating.</Text>
+        <RatingCard value={entry?.rating ?? null} onRate={(rating) => update(film, { rating, status: 'watched' })}>
           <ReviewSection entry={entry} />
-        </View>
+        </RatingCard>
+      </View>
 
+      <CastRow imdbID={film.imdbID} />
+      <StillsGallery imdbID={film.imdbID} />
+
+      <View style={styles.body}>
         <View style={styles.facts}>
           <Fact value={formatRuntime(film.runtimeMinutes)} label="Runtime" />
           <Fact value={film.year} label="Release year" />
@@ -147,16 +150,11 @@ const styles = StyleSheet.create({
   heroBody: { paddingHorizontal: space.xl },
   titleArt: { alignItems: 'flex-start' },
   meta: { ...type.subheadline, fontWeight: '500', color: colors.metaOnArt, marginTop: 10 },
-  ratings: { marginTop: 10 },
+  ratings: { marginTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
   body: { paddingHorizontal: space.xl },
   label: { ...type.eyebrow, marginTop: 18 },
   logline: { ...type.callout, lineHeight: 23, color: colors.textOnArt, marginTop: 6 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 18 },
-  card: { marginTop: space.lg, backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, gap: 10 },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  cardTitle: type.headline,
-  cardValue: { ...type.headline, color: colors.accent },
-  hint: { ...type.footnote, fontSize: 12 },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: space.lg },
   fact: { width: '48%', flexGrow: 1, backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: space.md, paddingHorizontal: 14 },
   factValue: { ...type.subheadline, fontWeight: '600', color: colors.text },
