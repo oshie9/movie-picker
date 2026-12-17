@@ -2,16 +2,17 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, Stack, usePreventRemove, useNavigation } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, Easing, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AmbientGlow, Button, colors, haptics, IconButton, space } from '@/design';
 import { useLog } from '@/lib/store';
 
-import { SwipeDeck, type Choice, type DeckFilm } from '../swipe-deck';
+import { Carousel, type CarouselFilm } from '../landing/carousel';
+import { DetailsSheet, SwipeDeck, type Choice, type DeckFilm } from '../swipe-deck';
 import { buildLocalDeck, drawOne, shuffledFor } from './deck';
-import { FinalThree, FinalThreeBackground, type FinalCard } from './final-three';
-import { HoldButton } from './hold-button';
+import type { FinalCard } from './final-three';
+import { HoldPill } from './hold-button';
 import { MatchPill, type MatchEvent } from './match-pill';
 import { takePresetDeck } from './preset';
 import { Reveal, type Winner } from './reveal';
@@ -323,6 +324,8 @@ function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; o
   const matches = cards.filter((t) => t.yes === everyone).length;
   const [selected, setSelected] = useState(0);
   const [rolling, setRolling] = useState(false);
+  const [info, setInfo] = useState<DeckFilm | null>(null);
+  const { width } = useWindowDimensions();
   const [fade] = useState(() => new Animated.Value(1));
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
@@ -342,7 +345,8 @@ function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; o
         if (k === steps) {
           haptics.success();
           setRolling(false);
-        } else haptics.select();
+        }
+        // The carousel ticks as each poster passes the centre.
       }, t));
     }
   };
@@ -379,29 +383,49 @@ function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; o
     : matches > 1
       ? `Your final ${NUMBER_WORDS[matches] ?? matches}`
       : 'So close';
+  const finalists: CarouselFilm[] = cards.map((t) => ({
+    key: t.film.key,
+    poster: t.film.poster ?? '',
+    imdbID: t.film.imdbID ?? undefined,
+    tmdbId: t.film.tmdbId ?? undefined,
+    title: t.film.title,
+    year: t.film.year,
+    genres: t.film.genres,
+    overview: t.film.overview,
+    note: t.yes === everyone
+      ? `${everyone === 2 ? 'Both' : 'Everyone'} said yes${t.love ? ` · ${t.love} ♥` : ''}`
+      : `${t.yes} of ${everyone} said yes`,
+  }));
   return (
     <Animated.View style={{ flex: 1, opacity: fade }}>
-      <FinalThreeBackground cards={cards} selected={selected} />
-      <View style={{ flex: 1, paddingTop: insets.top + 56 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: insets.top + 56, paddingBottom: space.lg }}
+        contentInsetAdjustmentBehavior="never" showsVerticalScrollIndicator={false}>
         <Text style={[styles.h1, styles.resultsTitle]}>{heading}</Text>
-        {!matches ? <Text style={[styles.lead, styles.resultsTitle]}>Nobody agreed on everything. These came closest.</Text> : null}
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: space.xl, paddingBottom: space.lg }}
-          contentInsetAdjustmentBehavior="never" showsVerticalScrollIndicator={false}>
-          <FinalThree cards={cards} players={everyone} selected={selected} onSelect={(i) => !rolling && setSelected(i)} />
-          {cards.length > 1 ? (
-            <Pressable onPress={decide} disabled={rolling} style={styles.textButton} accessibilityRole="button">
-              <SymbolView name="dice.fill" size={16} tintColor={colors.text} />
-              <Text style={styles.textButtonLabel}>Choose for Us</Text>
-            </Pressable>
-          ) : null}
-        </ScrollView>
-      </View>
+        <Text style={[styles.lead, styles.resultsTitle]}>
+          {matches ? 'Swipe through, talk it over, then lock one in.' : 'Nobody agreed on everything. These came closest.'}
+        </Text>
+        <View style={{ marginTop: space.xl }}>
+          <Carousel
+            width={width}
+            films={finalists}
+            index={selected}
+            autoPlay={false}
+            room="#000000"
+            onCentre={(i) => { if (!rolling) setSelected(i); }}
+            onOpen={(i) => setInfo(cards[i]?.film ?? null)}
+          />
+        </View>
+      </ScrollView>
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
-        <HoldButton label="Hold to Lock In" onComplete={lock} />
-        <Pressable onPress={onAgain} style={styles.secondary} accessibilityRole="button">
-          <Text style={styles.secondaryText}>Start Over</Text>
-        </Pressable>
+        <HoldPill label="Lock It In" hint="Press and hold" onComplete={lock} />
+        <View style={styles.footerRow}>
+          {cards.length > 1 ? (
+            <Button title="Decide for Us" icon="dice.fill" variant="glass" onPress={decide} disabled={rolling} flex haptic="tap" />
+          ) : null}
+          <Button title="Start Over" variant="plain" onPress={onAgain} flex haptic="tap" />
+        </View>
       </View>
+      <DetailsSheet film={info} plot={info?.overview ?? null} onClose={() => setInfo(null)} />
     </Animated.View>
   );
 }
@@ -424,7 +448,8 @@ const styles = StyleSheet.create({
   resultsTitle: { textAlign: 'center', paddingHorizontal: space.xl },
   textButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, height: 44, marginTop: space.md },
   textButtonLabel: { fontSize: 16, fontWeight: '600', color: colors.text },
-  footer: { alignItems: 'center', paddingTop: space.sm, gap: 4 },
+  footer: { alignItems: 'center', paddingTop: space.sm, paddingHorizontal: space.xl, gap: space.md },
+  footerRow: { flexDirection: 'row', alignSelf: 'stretch', gap: space.md },
   secondary: { height: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl },
   secondaryText: { fontSize: 16, color: colors.textSecondary },
 });
