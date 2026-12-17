@@ -1,3 +1,4 @@
+import { cachedJson, DAY } from '@/design/cache';
 import type { FilmDetails, SearchResult } from './types';
 
 const OMDB_KEY = process.env.EXPO_PUBLIC_OMDB_KEY;
@@ -20,13 +21,33 @@ const list = (v: string | undefined | null) =>
     .map((s) => s.trim())
     .filter(Boolean) ?? [];
 
-async function omdb(params: Record<string, string>) {
+/** OMDb answers HTTP 200 with {"Response":"False","Error":"Request limit reached!"} when the daily key limit is hit. */
+type OmdbBody = Record<string, any>;
+let limitHitAt = 0;
+const LIMIT_PAUSE = 10 * 60 * 1000;
+
+/** Cached, de-duplicated OMDb GET. Good answers are kept for weeks; limit/error bodies are never cached. */
+async function omdb(params: Record<string, string>): Promise<OmdbBody> {
   if (!OMDB_KEY) throw new MissingKeyError('EXPO_PUBLIC_OMDB_KEY');
   const qs = new URLSearchParams({ apikey: OMDB_KEY, ...params });
-  const res = await fetch(`${OMDB_URL}?${qs}`);
-  if (!res.ok) throw new Error(`OMDb request failed (${res.status})`);
-  return res.json();
+  const url = `${OMDB_URL}?${qs}`;
+  const exact = !!params.i; // film facts barely change: fresh for 30 days
+  if (Date.now() - limitHitAt < LIMIT_PAUSE) {
+    const old = await cachedJson<OmdbBody>(url, { fresh: Infinity, valid: isGood });
+    if (old) return old;
+    throw new Error('Film details are unavailable right now.');
+  }
+  const data = await cachedJson<OmdbBody>(url, { fresh: exact ? 30 * DAY : DAY, maxStale: 365 * DAY, valid: check });
+  if (!data) throw new Error('Film details are unavailable right now.');
+  return data;
 }
+/** Cache only real answers (and plain "not found"); remember when the daily limit was hit. */
+function check(j: OmdbBody) {
+  if (/limit/i.test(String(j?.Error ?? ''))) limitHitAt = Date.now();
+  return isGood(j) || notFound(j);
+}
+const isGood = (j: OmdbBody) => j?.Response !== 'False';
+const notFound = (j: OmdbBody) => j?.Response === 'False' && /not found/i.test(String(j.Error ?? ''));
 
 export async function searchFilms(query: string): Promise<SearchResult[]> {
   const q = query.trim();
@@ -41,26 +62,59 @@ export async function searchFilms(query: string): Promise<SearchResult[]> {
   }));
 }
 
+type TmdbFind = { movie_results?: { id: number; title?: string; release_date?: string; overview?: string; poster_path?: string | null; backdrop_path?: string | null }[] };
+type TmdbMovie = { runtime?: number; genres?: { name: string }[] };
+
+async function tmdbFind(imdbID: string) {
+  if (!TMDB_KEY) return null;
+  const qs = new URLSearchParams({ api_key: TMDB_KEY, external_source: 'imdb_id' });
+  const data = await cachedJson<TmdbFind>(`${TMDB_URL}/find/${imdbID}?${qs}`, { fresh: 30 * DAY, valid: (j) => !!j?.movie_results });
+  return data?.movie_results?.[0] ?? null;
+}
+
 async function tmdbImages(imdbID: string) {
-  if (!TMDB_KEY) return { poster: null, backdrop: null };
-  try {
-    const qs = new URLSearchParams({ api_key: TMDB_KEY, external_source: 'imdb_id' });
-    const res = await fetch(`${TMDB_URL}/find/${imdbID}?${qs}`);
-    if (!res.ok) return { poster: null, backdrop: null };
-    const data = await res.json();
-    const movie = data.movie_results?.[0];
-    return {
-      poster: movie?.poster_path ? `${TMDB_IMG}/w500${movie.poster_path}` : null,
-      backdrop: movie?.backdrop_path ? `${TMDB_IMG}/w1280${movie.backdrop_path}` : null,
-    };
-  } catch {
-    return { poster: null, backdrop: null };
-  }
+  const movie = await tmdbFind(imdbID).catch(() => null);
+  return {
+    poster: movie?.poster_path ? `${TMDB_IMG}/w500${movie.poster_path}` : null,
+    backdrop: movie?.backdrop_path ? `${TMDB_IMG}/w1280${movie.backdrop_path}` : null,
+  };
+}
+
+/** Quiet fallback when OMDb is down or out of requests: title, year, plot, runtime and genres from TMDB (no scores). */
+async function tmdbFilm(imdbID: string): Promise<FilmDetails | null> {
+  const movie = await tmdbFind(imdbID).catch(() => null);
+  if (!movie || !TMDB_KEY) return null;
+  const more = await cachedJson<TmdbMovie>(`${TMDB_URL}/movie/${movie.id}?api_key=${TMDB_KEY}`, { fresh: 30 * DAY, valid: (j) => !!j && !('status_code' in j) });
+  return {
+    imdbID,
+    title: movie.title ?? '',
+    year: movie.release_date?.slice(0, 4) ?? '',
+    rated: null,
+    runtimeMinutes: more?.runtime || null,
+    genres: more?.genres?.map((g) => g.name) ?? [],
+    director: null,
+    countries: [],
+    writer: null,
+    actors: [],
+    logline: movie.overview || null,
+    imdbRating: null,
+    rottenTomatoes: null,
+    metacritic: null,
+    poster: movie.poster_path ? `${TMDB_IMG}/w500${movie.poster_path}` : null,
+    backdrop: movie.backdrop_path ? `${TMDB_IMG}/w1280${movie.backdrop_path}` : null,
+  };
 }
 
 export async function getFilm(imdbID: string): Promise<FilmDetails> {
-  const [d, images] = await Promise.all([omdb({ i: imdbID, plot: 'short' }), tmdbImages(imdbID)]);
-  if (d.Response === 'False') throw new Error(d.Error ?? 'Film not found');
+  const [d, images] = await Promise.all([
+    omdb({ i: imdbID, plot: 'short' }).catch(() => null),
+    tmdbImages(imdbID),
+  ]);
+  if (!d || d.Response === 'False') {
+    const fallback = await tmdbFilm(imdbID);
+    if (fallback) return fallback;
+    throw new Error("Couldn't load this film right now. Try again in a moment.");
+  }
   const runtime = parseInt(d.Runtime, 10);
   const rt = (d.Ratings ?? []).find((r: { Source: string }) => r.Source === 'Rotten Tomatoes');
   return {
