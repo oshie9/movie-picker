@@ -23,7 +23,7 @@ export function FeedShelf({ row, seeAll = true, onParty, header = true }: {
 }) {
   const menu = usePosterMenu();
   const renderItem = useCallback(({ item: f }: { item: FeedFilm }) => (
-    <Poster tmdbId={f.tmdbId} title={f.title} poster={f.poster} width={POSTER_WIDTH}
+    <Poster tmdbId={f.tmdbId} title={f.title} year={f.year} poster={f.poster} width={POSTER_WIDTH}
       caption={f.outside ? 'Something different' : row.caption === 'because' && f.because ? `Like ${f.because.title}` : f.year}
       onLongPress={menu ? () => menu.open(f) : undefined} />
   ), [menu, row.caption]);
@@ -51,7 +51,7 @@ export function LogShelf({ title, films, rated, onParty }: { title: string; film
         accessory={onParty && films.length >= 2 ? <RowPartyButton label={title} onPress={onParty} /> : undefined} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {films.slice(0, 12).map((f) => (
-          <Poster key={f.imdbID} imdbID={f.imdbID} title={f.title} poster={f.poster} width={POSTER_WIDTH}
+          <Poster key={f.imdbID} imdbID={f.imdbID} title={f.title} year={f.year} poster={f.poster} width={POSTER_WIDTH}
             caption={rated ? starString(f.rating) || 'Watched' : f.year}
             captionColor={rated && f.rating ? colors.accent : undefined} />
         ))}
