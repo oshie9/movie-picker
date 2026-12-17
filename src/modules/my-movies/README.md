@@ -5,7 +5,7 @@ sort menu, poster info settings) and the **Search** tab screen used to find and 
 
 - Route files `src/app/(tabs)/library.tsx` and `src/app/(tabs)/search/` only re-export screens from here.
 - `sort-menu.tsx` is a native SwiftUI menu (`@expo/ui`); the choice is saved with the other settings.
-- Settings appear on `src/app/settings.tsx` through `MyMoviesSettingsSection`.
+- Settings appear on the Settings page (`src/modules/settings/screen.tsx`, gear on Profile) through `MyMoviesSettingsSection`.
 - Saved on the device under keys starting `my-movies:` (settings, cached IMDb ratings).
 - Never wrap a tile in `<Link asChild>`: in release builds expo-router replaces the child's style with the Link's own, so tiles lose their size. Use `router.push` in `onPress`.
 - `guarded-screen.tsx` wraps the page in an error boundary so a crash shows a message, not a blank page.
