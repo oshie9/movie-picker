@@ -31,8 +31,9 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="person.crop.circle.fill" />
       </NativeTabs.Trigger>
-      {/* iOS 26 shows the search tab on its own, at the bottom right, like Apple TV and Music. */}
-      <NativeTabs.Trigger name="search" role="search">
+      {/* A regular tab (no role="search"), so iOS keeps it in the bar with the others instead of
+          floating it on its own. magnifyingglass has no filled variant; it is already solid and centred. */}
+      <NativeTabs.Trigger name="search">
         <NativeTabs.Trigger.Label>Search</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="magnifyingglass" />
       </NativeTabs.Trigger>
