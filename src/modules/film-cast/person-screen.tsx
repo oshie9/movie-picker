@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, colors, haptics, PressableScale, radius, space, TILE_PRESS_SCALE, type } from '@/design';
+import { Button, colors, haptics, PressableScale, radius, Skeleton, SkeletonText, space, TILE_PRESS_SCALE, type, imageCache } from '@/design';
 import { imdbIdFor, tmdb, TMDB_IMG } from '@/modules/film-core';
 
 type Credit = { id: number; title?: string; release_date?: string; poster_path?: string | null; vote_count?: number; job?: string; character?: string };
@@ -70,7 +70,7 @@ export function PersonScreen() {
     <View style={[styles.head, { paddingTop: insets.top + 56 }]}>
       <View style={styles.photo}>
         {person?.profile_path ? (
-          <Image source={`${TMDB_IMG}/h632${person.profile_path}`} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
+          <Image cachePolicy={imageCache} source={`${TMDB_IMG}/h632${person.profile_path}`} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
         ) : null}
       </View>
       <Text style={styles.name}>{person?.name ?? name ?? ''}</Text>
@@ -90,7 +90,14 @@ export function PersonScreen() {
     <>
       <Stack.Screen options={{ title: '' }} />
       {!current ? (
-        <View style={styles.center}><ActivityIndicator color={colors.accent} /></View>
+        <View style={[styles.screen, styles.head, { paddingTop: insets.top + 56 }]} accessibilityLabel="Loading">
+          <Skeleton width={PHOTO} height={PHOTO} radius={PHOTO / 2} style={{ marginBottom: 10 }} />
+          <Skeleton width={180} height={26} radius={6} />
+          <SkeletonText lines={3} style={{ alignSelf: 'stretch', marginTop: 16 }} />
+          <View style={styles.skeletonGrid}>
+            {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} width={tileW} height={tileW * 1.5} radius={radius.poster} />)}
+          </View>
+        </View>
       ) : (
         <FlatList data={current.films} keyExtractor={(f) => `${f.id}`} numColumns={cols} ListHeaderComponent={header}
           style={styles.screen} contentInsetAdjustmentBehavior="never"
@@ -107,7 +114,7 @@ export function PersonScreen() {
             <PressableScale haptic="tap" scale={TILE_PRESS_SCALE} style={{ width: tileW }} onPress={() => open(item)}
               accessibilityRole="button" accessibilityLabel={`${item.title} ${item.year}`}>
               <View style={[styles.poster, { height: tileW * 1.5 }]}>
-                <Image source={item.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} recyclingKey={item.poster} />
+                <Image cachePolicy={imageCache} source={item.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} recyclingKey={item.poster} />
                 {opening === item.id ? <View style={styles.busy}><ActivityIndicator color={colors.text} /></View> : null}
               </View>
               <Text style={styles.tileTitle} numberOfLines={1}>{item.title}</Text>
@@ -135,5 +142,6 @@ const styles = StyleSheet.create({
   tileTitle: { ...type.footnote, fontWeight: '600', color: colors.text, marginTop: 6 },
   tileMeta: { ...type.caption, fontWeight: '400' },
   empty: { textAlign: 'center', marginTop: 20 },
+  skeletonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: space.xl, alignSelf: 'stretch' },
   offline: { alignItems: 'center', gap: 16, paddingHorizontal: space.xl },
 });
