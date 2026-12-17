@@ -8,6 +8,9 @@ import { starString, useLog } from '@/lib/store';
 import type { LogEntry, SearchResult } from '@/lib/types';
 import { searchFilms } from '@/modules/search';
 
+import { friendlyError } from './friendly-error';
+import { sized } from './poster-card';
+
 /**
  * Forgiving film search results (logic from the Search module). Same plain list layout as before,
  * with the shared design system's type, colours and press spring + haptic. Backs both the Search
@@ -26,7 +29,7 @@ export function SearchResults({ query }: { query: string }) {
         const results = await searchFilms(query);
         if (!cancelled) setState({ query, results, error: null });
       } catch (e) {
-        if (!cancelled) setState({ query, results: [], error: e instanceof Error ? e.message : 'Search failed' });
+        if (!cancelled) setState({ query, results: [], error: friendlyError(e, 'Search failed') });
       }
     }, 250);
     return () => { cancelled = true; clearTimeout(t); };
@@ -54,7 +57,7 @@ export function SearchResults({ query }: { query: string }) {
               accessibilityLabel={`${item.title}${item.year ? `, ${item.year}` : ''}`}
             >
               <View style={styles.thumb}>
-                {item.poster ? <Image source={item.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
+                {item.poster ? <Image source={sized(item.poster, 56)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} cachePolicy="memory-disk" recyclingKey={item.imdbID} /> : null}
               </View>
               <View style={styles.text}>
                 <Text style={type.headline} numberOfLines={2}>{item.title}</Text>

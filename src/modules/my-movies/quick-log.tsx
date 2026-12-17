@@ -10,6 +10,7 @@ import type { FilmDetails, SearchResult } from '@/lib/types';
 import { RatingCard } from '@/modules/film-rating';
 import { searchFilms } from '@/modules/search';
 
+import { friendlyError } from './friendly-error';
 import { sized } from './poster-card';
 
 type Props = { visible: boolean; onClose: () => void };
@@ -52,7 +53,7 @@ export function QuickLog({ visible, onClose }: Props) {
 
 function Search({ query, setQuery, onPick }: { query: string; setQuery: (q: string) => void; onPick: (r: SearchResult) => void }) {
   const { get } = useLog();
-  const [state, setState] = useState<{ q: string; results: SearchResult[] }>({ q: '', results: [] });
+  const [state, setState] = useState<{ q: string; results: SearchResult[]; error?: string }>({ q: '', results: [] });
   const q = query.trim();
 
   useEffect(() => {
@@ -61,7 +62,7 @@ function Search({ query, setQuery, onPick }: { query: string; setQuery: (q: stri
     const t = setTimeout(() => {
       searchFilms(q)
         .then((results) => { if (!cancelled) setState({ q, results }); })
-        .catch(() => { if (!cancelled) setState({ q, results: [] }); });
+        .catch((e) => { if (!cancelled) setState({ q, results: [], error: friendlyError(e) }); });
     }, 250);
     return () => { cancelled = true; clearTimeout(t); };
   }, [q]);
@@ -84,6 +85,10 @@ function Search({ query, setQuery, onPick }: { query: string; setQuery: (q: stri
         accessibilityLabel="Search films"
       />
       {loading && !results.length ? <ActivityIndicator style={styles.spinner} color={colors.accent} /> : null}
+      {!loading && q.length >= 2 && state.error ? <Text style={styles.message}>{state.error}</Text> : null}
+      {!loading && q.length >= 2 && !state.error && !results.length ? (
+        <Text style={styles.message}>No films found. Try fewer words, or just the start of the title.</Text>
+      ) : null}
       <FlatList
         data={results}
         keyExtractor={(r) => r.imdbID}
@@ -122,7 +127,7 @@ function LogFilm({ result, onDone }: { result: SearchResult; onDone: () => void 
     let cancelled = false;
     getFilm(result.imdbID)
       .then((f) => { if (!cancelled) setFilm(f); })
-      .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load this film.'); });
+      .catch((e) => { if (!cancelled) setError(friendlyError(e, 'Could not load this film.')); });
     return () => { cancelled = true; };
   }, [result.imdbID]);
 
@@ -189,6 +194,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm, backgroundColor: colors.fill, color: colors.text,
   },
   spinner: { marginTop: 24 },
+  message: { ...type.subheadline, textAlign: 'center', marginTop: 24, paddingHorizontal: size.gutter },
   results: { paddingHorizontal: size.gutter, paddingBottom: 40 },
   thumb: { width: 40, height: 60, borderRadius: 6, backgroundColor: colors.surface, overflow: 'hidden' },
   tag: { ...type.caption, color: colors.accent },

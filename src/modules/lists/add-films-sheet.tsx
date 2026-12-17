@@ -10,6 +10,7 @@ import { useLog } from '@/lib/store';
 import { searchFilms } from '@/modules/search';
 
 import { sized } from './cover';
+import { friendlyError } from './friendly-error';
 import { enrichFilm, filmFromLog, toggleFilm, useList, type FilmInput } from './store';
 
 type Props = { listId: string; visible: boolean; onClose: () => void };
@@ -27,7 +28,7 @@ function Sheet({ listId, onClose }: { listId: string; onClose: () => void }) {
   const list = useList(listId);
   const { entries, get } = useLog();
   const [query, setQuery] = useState('');
-  const [found, setFound] = useState<{ q: string; films: FilmInput[] } | null>(null);
+  const [found, setFound] = useState<{ q: string; films: FilmInput[]; error?: string } | null>(null);
   const q = query.trim();
   const searching = q.length >= 2;
   const results = searching && found?.q === q ? found.films : searching ? (found?.films ?? []) : null;
@@ -42,8 +43,8 @@ function Sheet({ listId, onClose }: { listId: string; onClose: () => void }) {
           const e = get(s.imdbID);
           return e ? filmFromLog(e) : { imdbID: s.imdbID, title: s.title, year: s.year, poster: s.poster, backdrop: null, genres: [] };
         }))
-        .catch(() => [])
-        .then((films) => { if (live) setFound({ q, films }); });
+        .then((films) => { if (live) setFound({ q, films }); })
+        .catch((e) => { if (live) setFound({ q, films: [], error: friendlyError(e) }); });
     }, 280);
     return () => { live = false; clearTimeout(t); };
   }, [q, get]);
@@ -96,7 +97,7 @@ function Sheet({ listId, onClose }: { listId: string; onClose: () => void }) {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.content}
         ListHeaderComponent={<Text style={styles.section}>{results ? 'RESULTS' : 'FROM YOUR MOVIES'}</Text>}
-        ListEmptyComponent={<Text style={styles.empty}>{results ? (busy ? ' ' : 'No films found.') : 'Search for any film above.'}</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{results ? (busy ? ' ' : found?.error ?? 'No films found.') : 'Search for any film above.'}</Text>}
         renderItem={({ item }) => {
           const on = inList.has(item.imdbID ?? `tmdb:${item.tmdbId}`);
           return (
