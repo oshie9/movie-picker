@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 
-import { Button, colors, PressableScale, space, type } from '@/design';
+import { Button, colors, PressableScale, RatingsRow, space, type } from '@/design';
 import { formatRuntime, getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
 import type { FilmDetails } from '@/lib/types';
@@ -105,9 +105,7 @@ export function Hero({ film, eyebrow, reason, scrollY, onParty }: Props) {
         {reason ? <Text style={styles.reason} numberOfLines={1}>{reason}</Text> : null}
         <View style={styles.metaRow}>
           <Text style={styles.meta}>{meta}</Text>
-          {full?.imdbRating ? (
-            <Text style={styles.meta}><Text style={{ color: colors.accent }}>★</Text> {full.imdbRating}</Text>
-          ) : null}
+          {full ? <RatingsRow imdb={full.imdbRating} rottenTomatoes={full.rottenTomatoes} size="small" /> : null}
         </View>
         {logline ? <Text style={styles.logline} numberOfLines={2}>{logline}</Text> : null}
         <View style={styles.buttons}>
@@ -145,7 +143,7 @@ const styles = StyleSheet.create({
   titleArt: { marginTop: space.sm, alignSelf: 'flex-start' },
   reason: { ...type.subheadline, fontWeight: '600', color: colors.text, marginTop: space.sm },
   title: { ...type.display, marginTop: space.sm },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.sm },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md, marginTop: space.sm },
   meta: { ...type.subheadline, fontWeight: '500', color: colors.metaOnArt },
   logline: { ...type.subheadline, color: colors.textOnArt, marginTop: space.sm },
   buttons: { flexDirection: 'row', gap: 10, marginTop: space.lg },
