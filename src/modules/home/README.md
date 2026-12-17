@@ -2,11 +2,26 @@
 
 Owns the **Home** tab, Apple TV style:
 
-- A full-bleed banner with one recommended film (changes daily among your top 3 picks), its IMDb
-  logline, and Details / + Watchlist pills.
-- Rows: **Top Picks for You**, **Because you watched …** (up to 3), Your Watchlist, Recently Watched,
-  Popular This Week. Recommendation rows have **See All** (route `src/app/home/[row].tsx`).
+- **For You Tonight**: one big daily pick (rotates among your top 3) on a short banner, a quarter of
+  the screen like Profile, with the title logo, the reason ("Because you loved Arrival"), details,
+  logline, and Watchlist / Party buttons. Tap the art or title for the film page.
+- **Mood chips** (`moods.ts`): Cosy, Mind-bending, Laugh, Edge of Seat, Tearjerker, Date Night. Each is a
+  genre rule; one tap filters every row and the pick. Tap again to clear.
+- **Rows**: Top Picks for You, Because you watched … (first), Your Watchlist, Hidden Gems for You,
+  your favourite director, Trending This Week, New Releases, more Because you watched, Recently Watched.
+  Recommendation rows have **See All** (route `src/app/home/[row].tsx`).
+- **One-tap Party**: every row header has a small Party button that starts pass-the-phone with that
+  row's films (`party-launch.ts`, through the Party module's entry point).
+- **Friends' Activity**: a coming-soon card at the bottom.
 - `MoreLikeThis`, a related-films row shown at the bottom of each film page.
+
+## Smart rows
+
+- Hidden Gems: your top picks that few people have rated (under 3,000 votes, 7+), then TMDB discover
+  in your 3 favourite genres (7.2+, 150 to 2,500 votes).
+- Favourite director: the director whose films you rated highest (sum of taste weights), their films
+  you haven't logged, most popular first.
+- New Releases: released in the last 90 days, most popular first.
 
 ## How recommendations work (`recommend.ts`)
 

@@ -2,10 +2,10 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 
-import { Button, colors, space, type } from '@/design';
+import { Button, colors, PressableScale, space, type } from '@/design';
 import { formatRuntime, getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
 import type { FilmDetails } from '@/lib/types';
@@ -14,7 +14,8 @@ import { StretchyBackdrop } from './stretchy';
 import { imdbIdFor } from './tmdb';
 import { TitleArt } from './title-art';
 
-export const HERO_HEIGHT = 600;
+/** Banner height as a share of the screen, matching the Profile banner. */
+export const BANNER_SHARE = 0.25;
 
 export type HeroFilm = {
   title: string;
@@ -28,9 +29,25 @@ export type HeroFilm = {
   tmdbId?: number;
 };
 
-/** Full-bleed banner at the top of Home: backdrop, title logo, details row, IMDb logline, pill buttons. */
-export function Hero({ film, eyebrow, scrollY }: { film: HeroFilm; eyebrow: string; scrollY: SharedValue<number> }) {
+type Props = {
+  film: HeroFilm;
+  eyebrow: string;
+  /** Why this film, e.g. "Because you loved Arrival". */
+  reason?: string;
+  scrollY: SharedValue<number>;
+  /** Starts a party with tonight's picks. */
+  onParty?: () => void;
+};
+
+/**
+ * For You Tonight: a short cinematic banner (a quarter of the screen, like Profile) with the title
+ * logo overlapping its lower edge, the reason it was picked, details, logline, and Watchlist / Party.
+ * Tap the artwork or title for the film page.
+ */
+export function Hero({ film, eyebrow, reason, scrollY, onParty }: Props) {
   const router = useRouter();
+  const { height } = useWindowDimensions();
+  const bannerH = Math.round(height * BANNER_SHARE);
   const { get, update, remove } = useLog();
   const [details, setDetails] = useState<{ key: string; film: FilmDetails } | null>(null);
   const key = film.imdbID ?? String(film.tmdbId);
@@ -56,6 +73,7 @@ export function Hero({ film, eyebrow, scrollY }: { film: HeroFilm; eyebrow: stri
     full?.rated,
   ].filter(Boolean).join(' · ');
   const logline = full?.logline ?? film.overview;
+  const openDetails = () => full && router.push({ pathname: '/film/[id]', params: { id: full.imdbID } });
 
   const toggleWatchlist = () => {
     if (!full) return;
@@ -64,39 +82,42 @@ export function Hero({ film, eyebrow, scrollY }: { film: HeroFilm; eyebrow: stri
   };
 
   return (
-    <View style={styles.hero}>
-      <StretchyBackdrop scrollY={scrollY} height={HERO_HEIGHT}>
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface }]} />
-        {film.backdrop || film.poster ? (
-          <Image source={film.backdrop ?? film.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
-        ) : null}
-        <LinearGradient
-          colors={['rgba(11,11,13,0.15)', 'rgba(11,11,13,0)', 'rgba(11,11,13,0.8)', colors.background]}
-          locations={[0, 0.25, 0.65, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-      </StretchyBackdrop>
+    <View>
+      <PressableScale onPress={openDetails} haptic="tap" scale={1} style={{ height: bannerH }}
+        accessibilityRole="button" accessibilityLabel={`${film.title}, details`}>
+        <StretchyBackdrop scrollY={scrollY} height={bannerH}>
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface }]} />
+          {film.backdrop || film.poster ? (
+            <Image source={film.backdrop ?? film.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
+          ) : null}
+          <LinearGradient
+            colors={['rgba(11,11,13,0.15)', 'rgba(11,11,13,0)', 'rgba(11,11,13,0.75)', colors.background]}
+            locations={[0, 0.3, 0.75, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+        </StretchyBackdrop>
+      </PressableScale>
       <View style={styles.body}>
         <Text style={styles.eyebrow}>{eyebrow}</Text>
-        <View style={styles.titleArt}>
-          <TitleArt title={film.title} imdbID={film.imdbID} tmdbId={film.tmdbId} maxWidth={300} maxHeight={120} />
-        </View>
+        <PressableScale onPress={openDetails} haptic="tap" style={styles.titleArt} accessibilityRole="button" accessibilityLabel={film.title}>
+          <TitleArt title={film.title} imdbID={film.imdbID} tmdbId={film.tmdbId} maxWidth={280} maxHeight={90} />
+        </PressableScale>
+        {reason ? <Text style={styles.reason} numberOfLines={1}>{reason}</Text> : null}
         <View style={styles.metaRow}>
           <Text style={styles.meta}>{meta}</Text>
           {full?.imdbRating ? (
             <Text style={styles.meta}><Text style={{ color: colors.accent }}>★</Text> {full.imdbRating}</Text>
           ) : null}
         </View>
-        {logline ? <Text style={styles.logline} numberOfLines={3}>{logline}</Text> : null}
+        {logline ? <Text style={styles.logline} numberOfLines={2}>{logline}</Text> : null}
         <View style={styles.buttons}>
-          <Button title="Details" variant="primary" flex
-            onPress={() => full && router.push({ pathname: '/film/[id]', params: { id: full.imdbID } })} haptic="tap" />
           {entry?.status === 'watched' ? (
-            <Button title="Watched" icon="checkmark" variant="onArt" flex disabled />
+            <Button title="Watched" icon="checkmark" variant="primary" flex disabled />
           ) : (
-            <Button title="Watchlist" icon={onList ? 'checkmark' : 'plus'} variant="onArt" flex disabled={!full}
+            <Button title="Watchlist" icon={onList ? 'checkmark' : 'plus'} variant="primary" flex disabled={!full}
               onPress={toggleWatchlist} haptic={onList ? 'press' : 'success'} />
           )}
+          {onParty ? <Button title="Party" icon="person.3.fill" variant="onArt" flex onPress={onParty} haptic="tap" /> : null}
         </View>
       </View>
     </View>
@@ -119,15 +140,15 @@ export function Welcome({ top }: { top: number }) {
 }
 
 const styles = StyleSheet.create({
-  hero: { height: HERO_HEIGHT, justifyContent: 'flex-end' },
-  body: { paddingHorizontal: space.xl, paddingBottom: space.sm },
+  body: { paddingHorizontal: space.xl, marginTop: -36 },
   eyebrow: { ...type.eyebrow, color: colors.accent },
-  titleArt: { marginTop: space.md, alignItems: 'flex-start' },
+  titleArt: { marginTop: space.sm, alignSelf: 'flex-start' },
+  reason: { ...type.subheadline, fontWeight: '600', color: colors.text, marginTop: space.sm },
   title: { ...type.display, marginTop: space.sm },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.sm },
   meta: { ...type.subheadline, fontWeight: '500', color: colors.metaOnArt },
-  logline: { ...type.subheadline, color: colors.textOnArt, marginTop: space.md },
-  buttons: { flexDirection: 'row', gap: 10, marginTop: 18 },
+  logline: { ...type.subheadline, color: colors.textOnArt, marginTop: space.sm },
+  buttons: { flexDirection: 'row', gap: 10, marginTop: space.lg },
   welcome: { paddingHorizontal: space.xl, gap: space.lg },
   welcomeText: { ...type.callout, lineHeight: 23, color: colors.textSecondary },
 });
