@@ -46,7 +46,7 @@ export function TopFive({ films }: { films: (PinnedFilm | null)[] }) {
               )}
               </View>
             </PressableScale>
-            <Text style={[styles.rank, centre && { color: colors.gold }]}>{slot + 1}</Text>
+            <Text style={[styles.rank, centre && { color: colors.text }]}>{slot + 1}</Text>
           </Animated.View>
         );
       })}

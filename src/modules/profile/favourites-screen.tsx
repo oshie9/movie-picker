@@ -12,9 +12,9 @@ export function FavouritesScreen() {
   const { top5 } = useProfile();
   return (
     <>
-      <Stack.Screen options={{ title: 'Top 5' }} />
+      <Stack.Screen options={{ title: 'Favorites' }} />
       <ScrollView style={styles.screen} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
-        <ListGroup footer="Number 1 sits in the middle of your profile. Tip: hold a poster on your profile to change it.">
+        <ListGroup footer="Your number 1 sits in the middle of your profile. Tip: hold a poster on your profile to change it.">
           {top5.map((film, slot) => (
             <ListRow key={slot}
               title={film?.title ?? 'Choose a film'}
@@ -23,7 +23,7 @@ export function FavouritesScreen() {
               leading={
                 <View style={styles.thumb}>
                   {film?.poster ? <Image source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" />
-                    : <Text style={[type.headline, { color: slot === 0 ? colors.gold : colors.textSecondary }]}>{slot + 1}</Text>}
+                    : <Text style={[type.headline, { color: slot === 0 ? colors.text : colors.textSecondary }]}>{slot + 1}</Text>}
                 </View>
               } />
           ))}

@@ -1,104 +1,129 @@
 import { useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { StretchyHeader, useStretchyScroll } from '@/components/stretchy-header';
-import { Button, colors, IconButton, ListGroup, ListRow, PressableScale, size, space, type } from '@/design';
+import { colors, GlassSurface, IconButton, PressableScale, size, space, type } from '@/design';
 import { useAccount } from '@/lib/account';
 import { useLog } from '@/lib/store';
 
 import { Avatar } from './avatar';
+import { CountUp } from './count-up';
 import { choosePhoto } from './photo';
+import { AchievementsEmpty, RecentlyLogged, StatsSection } from './sections';
 import { profileStats } from './stats';
 import { useProfile } from './store';
 import { TopFive } from './top-five';
 import { useBackfill } from './use-backfill';
 
-const BANNER_HEIGHT = 300;
 // The tab bar floats over the page, so leave room under the last section.
 const TAB_BAR_SPACE = 80;
+const AVATAR = 88;
+const BAR = 44;
 
 export function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { height } = useWindowDimensions();
   const { entries } = useLog();
   const { profile: account } = useAccount();
   const profile = useProfile();
   const { scrollY, scrollProps } = useStretchyScroll();
   useBackfill();
 
+  // About a quarter of the screen, status bar included.
+  const bannerH = Math.round(height * 0.25);
   const name = account?.name ?? profile.name ?? 'You';
-  const stats = profileStats(entries);
+  const s = profileStats(entries);
   // No chosen banner yet: your highest-rated film's backdrop (favourites win ties).
   const fallbackBanner = entries
     .filter((e) => e.status === 'watched' && e.backdrop)
     .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || Number(b.favorite) - Number(a.favorite))[0]?.backdrop ?? null;
   const banner = profile.banner?.backdrop ?? fallbackBanner;
 
+  // The top bar frosts in as the banner leaves, then your name slides up into it.
+  const barOpacity = scrollY.interpolate({ inputRange: [bannerH - insets.top - BAR - 30, bannerH - insets.top - BAR], outputRange: [0, 1], extrapolate: 'clamp' });
+  const nameIn = bannerH + 10;
+  const titleOpacity = scrollY.interpolate({ inputRange: [nameIn, nameIn + 30], outputRange: [0, 1], extrapolate: 'clamp' });
+  const titleY = scrollY.interpolate({ inputRange: [nameIn, nameIn + 30], outputRange: [10, 0], extrapolate: 'clamp' });
+
+  const share = () => {
+    const favs = profile.top5.flatMap((f, i) => (f ? [`${i + 1}. ${f.title}`] : []));
+    const lines = [`${name} on Movie Picker`, `${s.films} films watched${s.avg != null ? ` · ${s.avg.toFixed(1)}★ average` : ''}`];
+    if (favs.length) lines.push('', 'Favorites:', ...favs);
+    Share.share({ message: lines.join('\n') }).catch(() => {});
+  };
+
   return (
     <View style={styles.screen}>
       <Animated.ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_SPACE }}
-        scrollIndicatorInsets={{ bottom: insets.bottom + TAB_BAR_SPACE }} {...scrollProps}>
-        <StretchyHeader scrollY={scrollY} height={BANNER_HEIGHT + insets.top} image={banner}>
-          <View style={styles.identity}>
-            <PressableScale onPress={() => choosePhoto(profile.photo)} accessibilityRole="button" accessibilityLabel="Change profile photo">
-              <Avatar photo={profile.photo} name={name} diameter={88} />
-            </PressableScale>
-            <View style={styles.nameBlock}>
-              <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit>{name}</Text>
-              {account?.friend_code ? <Text style={styles.handle}>Friend code {account.friend_code}</Text> : null}
-              {profile.bio ? <Text style={styles.bio} numberOfLines={2}>{profile.bio}</Text> : null}
-            </View>
+        scrollIndicatorInsets={{ top: insets.top + BAR, bottom: insets.bottom + TAB_BAR_SPACE }} {...scrollProps}>
+        <StretchyHeader scrollY={scrollY} height={bannerH} image={banner} />
+
+        <View style={styles.identity}>
+          <PressableScale onPress={() => choosePhoto(profile.photo)} accessibilityRole="button" accessibilityLabel="Change profile photo">
+            <Avatar photo={profile.photo} name={name} diameter={AVATAR} />
+          </PressableScale>
+          <View style={styles.nameBlock}>
+            <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit>{name}</Text>
+            {account?.friend_code ? <Text style={type.subheadline}>Friend code {account.friend_code}</Text> : null}
           </View>
-        </StretchyHeader>
+          <PressableScale onPress={() => router.push('/profile/edit')} style={styles.editPill} accessibilityRole="button" accessibilityLabel="Edit Profile">
+            <Text style={styles.editPillText}>Edit Profile</Text>
+          </PressableScale>
+        </View>
+        {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
 
         <View style={styles.statRow}>
-          <Stat value={String(stats.films)} label="Films" />
-          <Stat value={stats.avg != null ? stats.avg.toFixed(1) : '–'} label="Avg Rating" star={stats.avg != null} />
-          <Stat value={`${stats.hours}h`} label="Watch Time" />
-          <Stat value={String(stats.thisYear)} label="This Year" last />
+          <Stat label="Films Watched"><CountUp value={s.films} style={styles.statValue} /></Stat>
+          <Stat label="Average Rating">{s.avg != null ? <CountUp value={s.avg} decimals={1} style={styles.statValue} /> : <Text style={styles.statValue}>–</Text>}</Stat>
+          <Stat label="Watch Time"><CountUp value={s.hours} suffix="h" style={styles.statValue} /></Stat>
+          <Stat label="Achievements" last><CountUp value={0} style={styles.statValue} /></Stat>
         </View>
 
-        <View style={styles.gutter}>
-          <Button title="Edit Profile" icon="pencil" variant="secondary" onPress={() => router.push('/profile/edit')} haptic="tap" />
-        </View>
-
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={type.title3}>Top 5</Text>
-            <PressableScale haptic="select" hitSlop={10} onPress={() => router.push('/profile/favourites')}
-              accessibilityRole="button" accessibilityLabel="Edit your Top 5">
-              <Text style={styles.edit}>Edit</Text>
-            </PressableScale>
-          </View>
+        <Section title="Favorites" action={{ label: 'Edit', onPress: () => router.push('/profile/favourites') }}>
           <TopFive films={profile.top5} />
-        </View>
-
-        <View style={[styles.section, styles.gutter]}>
-          <ListGroup>
-            <ListRow title="Stats" subtitle="Top genres and how you rate" onPress={() => router.push('/stats')}
-              leading={<SymbolView name="chart.bar.fill" size={20} tintColor={colors.accent} />} />
-          </ListGroup>
-        </View>
+        </Section>
+        <Section title="Recently Logged" inset><RecentlyLogged recent={s.recent} /></Section>
+        <Section title="Achievements" inset><AchievementsEmpty /></Section>
+        <Section title="Stats" inset><StatsSection s={s} /></Section>
       </Animated.ScrollView>
 
-      <View style={[styles.topBar, { top: insets.top + space.sm }]}>
-        <IconButton icon="photo.on.rectangle" accessibilityLabel="Choose banner" haptic="tap"
-          onPress={() => router.push({ pathname: '/profile/pick', params: { mode: 'banner' } })} />
-        <IconButton icon="gearshape" accessibilityLabel="Settings" haptic="tap" onPress={() => router.push('/settings')} />
+      <View style={[styles.topBar, { height: insets.top + BAR, paddingTop: insets.top }]} pointerEvents="box-none">
+        <Animated.View style={[StyleSheet.absoluteFill, { opacity: barOpacity }]} pointerEvents="none">
+          <GlassSurface style={StyleSheet.absoluteFill} edge={false} />
+          <View style={styles.barEdge} />
+        </Animated.View>
+        <Animated.Text style={[styles.barTitle, { opacity: titleOpacity, transform: [{ translateY: titleY }] }]} numberOfLines={1}>{name}</Animated.Text>
+        <IconButton icon="square.and.arrow.up" accessibilityLabel="Share profile" haptic="tap" onPress={share} style={styles.shareButton} />
       </View>
     </View>
   );
 }
 
-function Stat({ value, label, star, last }: { value: string; label: string; star?: boolean; last?: boolean }) {
+function Section({ title, action, inset, children }: {
+  title: string; action?: { label: string; onPress: () => void }; inset?: boolean; children: React.ReactNode;
+}) {
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionHeader}>
+        <Text style={type.title2}>{title}</Text>
+        {action ? (
+          <PressableScale haptic="select" hitSlop={10} onPress={action.onPress} accessibilityRole="button" accessibilityLabel={`${action.label} ${title}`}>
+            <Text style={styles.action}>{action.label}</Text>
+          </PressableScale>
+        ) : null}
+      </View>
+      <View style={inset ? styles.gutter : null}>{children}</View>
+    </View>
+  );
+}
+
+function Stat({ label, last, children }: { label: string; last?: boolean; children: React.ReactNode }) {
   return (
     <View style={[styles.stat, !last && styles.statDivider]}>
-      <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
-        {star ? <Text style={{ color: colors.accent }}>★ </Text> : null}{value}
-      </Text>
-      <Text style={type.footnote} numberOfLines={1}>{label}</Text>
+      {children}
+      <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
     </View>
   );
 }
@@ -106,17 +131,22 @@ function Stat({ value, label, star, last }: { value: string; label: string; star
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   gutter: { paddingHorizontal: size.gutter },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingHorizontal: size.gutter },
-  nameBlock: { flex: 1, gap: 2 },
-  name: { ...type.largeTitle, letterSpacing: -0.4 },
-  handle: { ...type.subheadline, color: colors.metaOnArt },
-  bio: { ...type.footnote, color: colors.textOnArt, marginTop: 2 },
-  statRow: { flexDirection: 'row', paddingHorizontal: size.gutter, marginTop: space.lg, marginBottom: space.lg },
-  stat: { flex: 1, alignItems: 'center', gap: 2 },
+  identity: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md, paddingHorizontal: size.gutter, marginTop: -AVATAR / 2 },
+  nameBlock: { flex: 1, paddingBottom: 6 },
+  name: { ...type.title1, letterSpacing: -0.4 },
+  bio: { ...type.subheadline, color: colors.textOnArt, paddingHorizontal: size.gutter, marginTop: space.md },
+  editPill: { height: size.buttonSmall, paddingHorizontal: 14, borderRadius: size.buttonSmall / 2, backgroundColor: colors.fill, justifyContent: 'center', marginBottom: 8 },
+  editPillText: { ...type.subheadline, fontWeight: '600', color: colors.text },
+  statRow: { flexDirection: 'row', paddingHorizontal: size.gutter - space.sm, marginTop: space.xl },
+  stat: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: 4 },
   statDivider: { borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: colors.separator },
-  statValue: { ...type.title2, fontVariant: ['tabular-nums'] },
-  section: { marginTop: space.xxl },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', paddingHorizontal: size.gutter, marginBottom: space.lg },
-  edit: { ...type.subheadline, color: colors.accent },
-  topBar: { position: 'absolute', right: size.gutter, flexDirection: 'row', gap: space.md },
+  statValue: { ...type.title2, fontWeight: '700' },
+  statLabel: { ...type.caption, fontWeight: '400' },
+  section: { marginTop: space.xxl + space.sm },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', paddingHorizontal: size.gutter, marginBottom: space.md },
+  action: { ...type.body, color: colors.accent },
+  topBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  barEdge: { position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: colors.separator },
+  barTitle: { ...type.headline },
+  shareButton: { position: 'absolute', right: size.gutter, bottom: (BAR - size.iconButton) / 2 },
 });

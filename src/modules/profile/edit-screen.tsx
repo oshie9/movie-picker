@@ -3,7 +3,7 @@ import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Button, colors, haptics, ListGroup, ListRow, PressableScale, radius, size, space, type } from '@/design';
+import { colors, haptics, ListGroup, ListRow, PressableScale, radius, size, space, type } from '@/design';
 import { useAccount } from '@/lib/account';
 
 import { Avatar } from './avatar';
@@ -40,7 +40,11 @@ export function EditProfileScreen() {
     <>
       <Stack.Screen options={{
         title: 'Edit Profile',
-        headerRight: () => <Button title="Done" variant="plain" busy={saving} onPress={done} haptic={null} />,
+        headerRight: () => (
+          <PressableScale onPress={done} disabled={saving} haptic={null} hitSlop={10} accessibilityRole="button" accessibilityLabel="Done">
+            <Text style={[type.headline, { color: colors.accent }]}>Done</Text>
+          </PressableScale>
+        ),
       }} />
       <ScrollView style={styles.screen} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="on-drag">
@@ -62,7 +66,7 @@ export function EditProfileScreen() {
             leading={<View style={styles.bannerThumb}>
               {profile.banner ? <Image source={profile.banner.backdrop} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
             </View>} />
-          <ListRow title="Top 5" subtitle={`${filled} of 5 chosen`} onPress={() => router.push('/profile/favourites')} />
+          <ListRow title="Favorites" subtitle={`${filled} of 5 chosen`} onPress={() => router.push('/profile/favourites')} />
           {profile.banner ? <ListRow title="Use Automatic Banner" haptic="select" onPress={() => setProfile({ banner: null })} /> : null}
         </ListGroup>
       </ScrollView>

@@ -7,7 +7,9 @@ bio, stat row and the Top 5 (#1 in the centre). Sheets: Edit Profile, Top 5 edit
 - Profile data is local, kv key `profile:v1` (`store.ts`). The account name (from `@/lib/account`) wins over the local name.
 - Reads the shared log; writes only through `enrich` (backfills director and countries for old entries).
 - Stat row: `stats.ts`. Rewatches count (via `viewingsOf`).
-- The old Stats page (module `@/modules/stats`) opens from the Stats row, route `/stats`.
+- Page order: banner (25% of screen), you + stat row (Films Watched, Average Rating, Watch Time, Achievements), Favorites, Recently Logged, Achievements (empty for now), Stats (grouped lists, `sections.tsx`).
+- Accent is the app-wide `colors.accent`. Name slides into a glass top bar on scroll; Share at top right.
+- The old Stats module (`@/modules/stats`, route `/stats`) is no longer linked; Profile's Stats section replaced it.
 
 Data foundation for later phases (achievements, rewatch shelf, taste DNA, passport, collections,
 share card): every `LogEntry` has `viewings` (one ISO date per viewing), `director`, `countries`
