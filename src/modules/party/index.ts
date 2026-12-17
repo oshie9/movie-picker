@@ -15,3 +15,4 @@ export const PartyRoomScreen = guarded(Room);
 export const PartyScreen = guarded(Landing);
 export { startPartyWithFilms } from './local/preset';
 export type { DeckFilm } from './swipe-deck';
+export { PartySettingsSection } from './settings-section';

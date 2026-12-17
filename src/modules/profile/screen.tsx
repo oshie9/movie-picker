@@ -99,6 +99,7 @@ export function ProfileScreen() {
         </Animated.View>
         <Animated.Text style={[styles.barTitle, { opacity: titleOpacity, transform: [{ translateY: titleY }] }]} numberOfLines={1}>{name}</Animated.Text>
         <IconButton icon="square.and.arrow.up" accessibilityLabel="Share profile" haptic="tap" onPress={share} style={styles.shareButton} />
+        <IconButton icon="gearshape.fill" accessibilityLabel="Settings" haptic="tap" onPress={() => router.push('/profile/settings')} style={styles.settingsButton} />
       </View>
     </View>
   );
@@ -151,5 +152,6 @@ const styles = StyleSheet.create({
   topBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   barEdge: { position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: colors.separator },
   barTitle: { ...type.headline },
-  shareButton: { position: 'absolute', right: size.gutter, bottom: (BAR - size.iconButton) / 2 },
+  shareButton: { position: 'absolute', right: size.gutter + size.iconButton + space.sm, bottom: (BAR - size.iconButton) / 2 },
+  settingsButton: { position: 'absolute', right: size.gutter, bottom: (BAR - size.iconButton) / 2 },
 });
