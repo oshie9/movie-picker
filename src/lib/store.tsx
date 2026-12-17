@@ -29,6 +29,8 @@ type Ctx = {
   enrich: (film: FilmDetails) => void;
   /** Saves (or with null, deletes) the written review on a logged film. */
   setReview: (imdbID: string, review: Review | null) => void;
+  /** Swaps in a whole log (cloud restore). */
+  replaceAll: (next: Record<string, LogEntry>) => void;
 };
 
 const LogContext = createContext<Ctx | null>(null);
@@ -118,6 +120,8 @@ export function LogProvider({ children }: { children: ReactNode }) {
     [log, commit],
   );
 
+  const replaceAll = useCallback((next: Log) => commit(next), [commit]);
+
   const value = useMemo<Ctx>(
     () => ({
       entries: Object.values(log).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
@@ -127,8 +131,9 @@ export function LogProvider({ children }: { children: ReactNode }) {
       addViewing,
       enrich,
       setReview,
+      replaceAll,
     }),
-    [log, update, remove, addViewing, enrich, setReview],
+    [log, update, remove, addViewing, enrich, setReview, replaceAll],
   );
 
   return <LogContext.Provider value={value}>{children}</LogContext.Provider>;
