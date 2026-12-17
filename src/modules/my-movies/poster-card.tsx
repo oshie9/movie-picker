@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, PressableScale, radius, type } from '@/design';
+import { colors, PressableScale, radius, TILE_PRESS_SCALE, type } from '@/design';
 import { starString } from '@/lib/store';
 import type { LogEntry } from '@/lib/types';
 
@@ -31,6 +31,7 @@ export const PosterCard = memo(function PosterCard({ entry, averageRating, setti
     // No <Link asChild> here: it flattens the child's style in a way that dropped the size and left
     // every poster 0pt tall (empty page). Navigating in onPress keeps the style untouched.
     <PressableScale
+      scale={TILE_PRESS_SCALE}
       onPress={() => router.push({ pathname: '/film/[id]', params: { id: entry.imdbID } })}
       style={[styles.card, { width, height: Math.round(width * 1.5) }]}
       accessibilityRole="button"
