@@ -13,6 +13,10 @@ export const spring = {
   gentle: { damping: 18, stiffness: 210, mass: 1 },
   /** A little bounce for celebrations (match, winner). */
   bouncy: { damping: 14, stiffness: 300, mass: 1 },
+  /** Heavy, calm arrivals (the Party winner coming into focus). Settles slowly, almost no overshoot. */
+  weighty: { damping: 26, stiffness: 110, mass: 1.4 },
+  /** A card leaning under the finger and easing back level (TiltCard). */
+  tilt: { damping: 20, stiffness: 170, mass: 1 },
 } as const;
 
 /** Apple's ease-out curve, used for page slides and fades. */

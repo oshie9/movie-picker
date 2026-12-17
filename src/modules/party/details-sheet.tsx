@@ -131,7 +131,7 @@ function region(): string {
 }
 
 /** Streaming services first, then free, then rent or buy. Logos from TMDB (data by JustWatch). */
-function WhereToWatch({ imdbID, title }: { imdbID: string; title: string }) {
+export function WhereToWatch({ imdbID, title }: { imdbID: string; title: string }) {
   const extras = useFilmExtras(imdbID);
   const tmdbId = extras?.tmdbId ?? null;
   const [data, setData] = useState<{ id: number; r: ProviderRegion | null } | null>(null);

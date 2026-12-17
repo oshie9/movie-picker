@@ -16,7 +16,9 @@ import { HoldPill } from './hold-button';
 import { Leaderboard, rankCards } from './leaderboard';
 import { MatchPill, type MatchEvent } from './match-pill';
 import { takePresetDeck } from './preset';
-import { Reveal, type Winner } from './reveal';
+// The old pedestal reveal (./reveal Reveal) is kept but no longer routed; The Spotlight replaced it.
+import type { Winner } from './reveal';
+import { Spotlight } from './spotlight';
 import { clearSession, loadSession, saveSession, swipesSoFar, type Game } from './session';
 import { loadSettings, playerName, saveSettings, type LocalSettings } from './settings';
 import { SetupFlow } from './setup-flow';
@@ -113,7 +115,7 @@ export function LocalPartyScreen() {
       preset={preset && { title: preset.title, count: preset.films.length }}
     />
   );
-  else if (phase.kind === 'reveal') body = <Reveal winner={phase.winner} />;
+  else if (phase.kind === 'reveal') body = <Spotlight winner={phase.winner} />;
   else if (phase.kind === 'loading' || !game) body = <Loading />;
   else if (phase.kind === 'handoff') {
     body = (
@@ -361,6 +363,11 @@ function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; o
         ...card,
         players: everyone,
         fans: game.players.filter((_, i) => {
+          const c = game.choices[i]?.[card.film.key];
+          return c === 'yes' || c === 'love';
+        }),
+        everyone: game.players,
+        picks: game.players.map((_, i) => {
           const c = game.choices[i]?.[card.film.key];
           return c === 'yes' || c === 'love';
         }),
