@@ -21,7 +21,7 @@ export function MyMoviesSettingsSection() {
 
   return (
     <>
-      <ListGroup header="My Movies" footer="Turn film info off for a clean wall of posters.">
+      <ListGroup header="Movies" footer="Turn film info off for a clean wall of posters.">
         <ListRow
           title="Show Film Info on Posters"
           subtitle={s.showInfo ? undefined : 'Clean feed: posters only'}
