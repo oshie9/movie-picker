@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, ListGroup, ListRow, radius, space, type } from '@/design';
+import { colors, imageCache, ListGroup, ListRow, radius, space, type } from '@/design';
 import { starString } from '@/lib/store';
 import { ReviewSnippet } from '@/modules/reviews';
 
@@ -23,7 +23,7 @@ export function RecentlyLogged({ recent }: { recent: ProfileStats['recent'] }) {
         <ListRow key={entry.imdbID} title={entry.title} subtitle={entry.year}
           onPress={() => router.push(`/film/${entry.imdbID}`)}
           leading={<View style={styles.thumb}>
-            {entry.backdrop ?? entry.poster ? <Image source={entry.backdrop ?? entry.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
+            {entry.backdrop ?? entry.poster ? <Image cachePolicy={imageCache} source={entry.backdrop ?? entry.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
           </View>}
           trailing={<View style={styles.trailing}>
             <View style={{ alignItems: 'flex-end' }}>
