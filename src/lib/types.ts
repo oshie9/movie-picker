@@ -27,6 +27,14 @@ export type FilmDetails = {
 
 export type LogStatus = 'watched' | 'watchlist';
 
+/** A written review on a log entry (Reviews module). `spoiler` blurs it for other people. */
+export type Review = {
+  text: string;
+  spoiler: boolean;
+  /** ISO timestamp of the last edit. */
+  updatedAt: string;
+};
+
 export type LogEntry = {
   imdbID: string;
   title: string;
@@ -51,4 +59,6 @@ export type LogEntry = {
   /** Saved for Profile (taste, passport, achievements). Missing on entries logged before Dec 2026. */
   director?: string | null;
   countries?: string[];
+  /** Your written review, or missing/null when none. */
+  review?: Review | null;
 };

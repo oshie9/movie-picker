@@ -11,6 +11,7 @@ import { formatRuntime, getFilm } from '@/lib/api';
 import { useLog, viewingsOf } from '@/lib/store';
 import type { FilmDetails } from '@/lib/types';
 import { MoreLikeThis, StretchyBackdrop, TitleArt } from '@/modules/home';
+import { ReviewSection } from '@/modules/reviews';
 
 const HERO_HEIGHT = 420;
 
@@ -110,6 +111,7 @@ function FilmBody({ film }: { film: FilmDetails }) {
           </View>
           <StarRating value={entry?.rating ?? null} onChange={(rating) => update(film, { rating, status: 'watched' })} size={52} />
           <Text style={styles.hint}>Tap the left half of a star for a half rating.</Text>
+          <ReviewSection entry={entry} />
         </View>
 
         <View style={styles.facts}>
