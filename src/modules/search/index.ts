@@ -4,4 +4,5 @@
  */
 export { SearchErrorBoundary } from './error-boundary';
 export { isOfflineError, OfflineError, peekSearch, searchFilms } from './search';
+export { searchPeople, type PersonResult } from './people';
 export { matchScore, normalize, fallbackQueries } from './match';

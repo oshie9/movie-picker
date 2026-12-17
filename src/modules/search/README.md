@@ -12,3 +12,8 @@ results open the existing film page and log as before.
 - Used by My Movies' search (`src/modules/my-movies/search-results.tsx`).
 
 Change files here freely. Do not edit other pages from this module.
+
+## People search
+`searchPeople(query)` (people.ts) finds actors, directors and crew via TMDB search/person, cached with
+the shared `cachedJson` (failures never cached). The Search tab runs it beside `searchFilms` and shows
+Top Results / Films / People; tapping a person opens `/person/[id]`.
