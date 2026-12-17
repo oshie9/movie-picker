@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts, radius } from '@/constants/theme';
-import { PressableScale, type } from '@/design';
+import { PressableScale, TILE_PRESS_SCALE, type } from '@/design';
 
 import { imdbIdFor } from './tmdb';
 
@@ -39,7 +39,7 @@ export function Poster({ title, poster, width, caption, captionColor, imdbID, tm
   };
 
   return (
-    <PressableScale onPress={open} onLongPress={onLongPress} delayLongPress={350} style={{ width }} accessibilityRole="button" accessibilityLabel={title}>
+    <PressableScale onPress={open} onLongPress={onLongPress} delayLongPress={350} scale={TILE_PRESS_SCALE} style={{ width }} accessibilityRole="button" accessibilityLabel={title}>
       <View style={styles.poster}>
         {poster ? (
           <Image source={poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />

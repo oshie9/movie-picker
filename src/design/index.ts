@@ -4,7 +4,7 @@
  */
 export { colors, radius, shadow, size, space } from './tokens';
 export { type, type TypeStyle } from './type';
-export { easeOut, PRESS_SCALE, spring, timing } from './motion';
+export { easeOut, PRESS_SCALE, spring, TILE_PRESS_SCALE, timing } from './motion';
 export { haptics, type HapticKind } from './haptics';
 export { PressableScale } from './pressable-scale';
 export { GlassSurface } from './glass';

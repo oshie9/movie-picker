@@ -4,15 +4,32 @@ import { useRouter } from 'expo-router';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { createContext, Fragment, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, withTiming } from 'react-native-reanimated';
 
-import { colors, GlassSurface, haptics, radius, shadow, space, type } from '@/design';
+import { colors, easeOut, GlassSurface, haptics, radius, shadow, space, type } from '@/design';
 import { getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
 
 import { addToDeck, hideFilm, removeFromDeck, useDeck } from './memory';
 import { imdbIdFor } from './tmdb';
 import type { FeedFilm } from './use-home-feed';
+
+/** Smooth lift with no overshoot, like an iOS context menu: grows from 94% while fading in. */
+const lift = (delay: number) => () => {
+  'worklet';
+  return {
+    initialValues: { opacity: 0, transform: [{ scale: 0.94 }, { translateY: 8 }] },
+    animations: {
+      opacity: withTiming(1, { duration: 200 }),
+      transform: [
+        { scale: withTiming(1, { duration: 280 + delay, easing: easeOut }) },
+        { translateY: withTiming(0, { duration: 280 + delay, easing: easeOut }) },
+      ],
+    },
+  };
+};
+const liftPoster = lift(0);
+const liftMenu = lift(40);
 
 type Ctx = { open: (film: FeedFilm) => void };
 const MenuContext = createContext<Ctx | null>(null);
@@ -26,7 +43,7 @@ export const usePosterMenu = () => useContext(MenuContext);
  */
 export function PosterMenuProvider({ children }: { children: ReactNode }) {
   const [film, setFilm] = useState<FeedFilm | null>(null);
-  const open = useCallback((f: FeedFilm) => { haptics.commit(); setFilm(f); }, []);
+  const open = useCallback((f: FeedFilm) => { haptics.tap(); setFilm(f); }, []);
   const value = useMemo(() => ({ open }), [open]);
   return (
     <MenuContext.Provider value={value}>
@@ -76,18 +93,18 @@ function Menu({ film, close }: { film: FeedFilm; close: () => void }) {
 
   const posterW = Math.min(width * 0.52, 220);
   return (
-    <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(150)} style={StyleSheet.absoluteFill}>
+    <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(160)} style={StyleSheet.absoluteFill}>
       <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close menu">
         <BlurView intensity={45} tint="dark" style={StyleSheet.absoluteFill} />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.35)' }]} />
       </Pressable>
       <View style={styles.center} pointerEvents="box-none">
-        <Animated.View entering={ZoomIn.springify().damping(18).stiffness(260)} style={[styles.preview, { width: posterW }, shadow.card]}>
+        <Animated.View entering={liftPoster} style={[styles.preview, { width: posterW }, shadow.card]}>
           {film.poster ? <Image source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
         </Animated.View>
         <Text style={styles.title} numberOfLines={1}>{film.title}</Text>
         <Text style={type.footnote}>{[film.year, film.genres[0]].filter(Boolean).join(' · ')}</Text>
-        <Animated.View entering={FadeIn.delay(60).duration(180)} style={styles.menuWrap}>
+        <Animated.View entering={liftMenu} style={styles.menuWrap}>
           <GlassSurface style={styles.menu} intensity={60}>
             {actions.map((a, i) => (
               <Fragment key={a.label}>
