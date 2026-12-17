@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, Stack, usePreventRemove, useNavigation } from 'expo-router';
+import { Stack, usePreventRemove, useNavigation } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, Easing, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -15,6 +15,7 @@ import type { FinalCard } from './final-three';
 import { HoldPill } from './hold-button';
 import { Leaderboard, rankCards } from './leaderboard';
 import { MatchPill, type MatchEvent } from './match-pill';
+import { leavePartyPage } from '../leave';
 import { takePresetDeck } from './preset';
 // The old pedestal reveal (./reveal Reveal) is kept but no longer routed; The Spotlight replaced it.
 import type { Winner } from './reveal';
@@ -54,13 +55,28 @@ export function LocalPartyScreen() {
 
   // Second lock, in case iOS starts a back swipe anyway: React Navigation cancels the pop natively
   // and asks first. The ✕ goes through the same path.
-  const inParty = phase.kind !== 'setup' && phase.kind !== 'reveal';
+  // Once you've chosen to end the party, nothing may hold the screen back (it used to: you got stuck).
+  const [leaving, setLeaving] = useState(false);
+  const leavingRef = useRef(false);
+  const inParty = !leaving && phase.kind !== 'setup' && phase.kind !== 'reveal';
+  const endParty = () => {
+    clearSession();
+    leavingRef.current = true;
+    setLeaving(true);
+  };
   usePreventRemove(inParty, ({ data }) => {
+    if (leavingRef.current) { navigation.dispatch(data.action); return; }
     Alert.alert('End This Party?', 'Everyone’s choices will be lost.', [
       { text: 'Keep Going', style: 'cancel' },
-      { text: 'End Party', style: 'destructive', onPress: () => { clearSession(); navigation.dispatch(data.action); } },
+      { text: 'End Party', style: 'destructive', onPress: () => { endParty(); navigation.dispatch(data.action); } },
     ]);
   });
+  // The ✕ asks itself, then leaves once the lock is off (next frame, after it has been lifted).
+  useEffect(() => {
+    if (!leaving) return;
+    const id = requestAnimationFrame(leavePartyPage);
+    return () => cancelAnimationFrame(id);
+  }, [leaving]);
 
   // A party left unfinished? Offer to carry on (not when a ready-made deck was just chosen).
   useEffect(() => {
@@ -110,8 +126,13 @@ export function LocalPartyScreen() {
     }
   };
 
-  // While a party is on, usePreventRemove above turns this into "End This Party?".
-  const close = () => router.back();
+  const close = () => {
+    if (!inParty) { leavePartyPage(); return; }
+    Alert.alert('End This Party?', 'Everyone’s choices will be lost.', [
+      { text: 'Keep Going', style: 'cancel' },
+      { text: 'End Party', style: 'destructive', onPress: endParty },
+    ]);
+  };
 
   let body;
   if (phase.kind === 'setup') body = (

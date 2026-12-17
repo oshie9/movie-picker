@@ -14,6 +14,7 @@ import { getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
 
 import type { DeckFilm } from '../swipe-deck';
+import { leavePartyPage } from '../leave';
 import { imdbIdFor } from './deck';
 
 /** The film that won, with how the room voted. */
@@ -392,7 +393,7 @@ export function Reveal({ winner }: { winner: Winner }) {
         </Animated.View>
       </View>
 
-      <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Done"
+      <Pressable onPress={leavePartyPage} hitSlop={12} accessibilityRole="button" accessibilityLabel="Done"
         style={[styles.close, { top: insets.top + 6 }]}>
         <BlurView intensity={40} tint="systemChromeMaterialDark" style={StyleSheet.absoluteFill} />
         <SymbolView name="chevron.left" size={15} weight="semibold" tintColor={colors.text} />
