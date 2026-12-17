@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '@/design';
+import { colors, imageCache } from '@/design';
 
 /** Round profile photo with a thin light ring. Without a photo: your initial on warm glass. */
 export function Avatar({ photo, name, diameter }: { photo: string | null; name: string; diameter: number }) {
@@ -10,7 +10,7 @@ export function Avatar({ photo, name, diameter }: { photo: string | null; name: 
   return (
     <View style={[styles.ring, round]}>
       {photo ? (
-        <Image source={photo} style={[StyleSheet.absoluteFill, { borderRadius: diameter / 2 }]} contentFit="cover" transition={200} />
+        <Image cachePolicy={imageCache} source={photo} style={[StyleSheet.absoluteFill, { borderRadius: diameter / 2 }]} contentFit="cover" transition={200} />
       ) : (
         <LinearGradient colors={['#4A3A1E', colors.surfaceRaised]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
           style={[StyleSheet.absoluteFill, styles.center, { borderRadius: diameter / 2 }]}>

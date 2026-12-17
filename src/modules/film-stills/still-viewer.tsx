@@ -6,7 +6,7 @@ import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, wi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { haptics, IconButton, spring, type } from '@/design';
+import { haptics, IconButton, spring, type, imageCache } from '@/design';
 import type { Still } from '@/modules/film-core';
 
 /** Full-screen stills, swipe sideways to browse and pull down to close (like Photos). */
@@ -53,7 +53,7 @@ export function StillViewer({ stills, index, onClose }: { stills: Still[]; index
                 }}
                 renderItem={({ item }) => (
                   <View style={{ width, height, justifyContent: 'center' }}>
-                    <Image source={item.full} placeholder={item.thumb} style={{ width, height: width / item.aspect }} contentFit="contain" transition={150} />
+                    <Image cachePolicy={imageCache} source={item.full} placeholder={item.thumb} style={{ width, height: width / item.aspect }} contentFit="contain" transition={150} />
                   </View>
                 )} />
             ) : null}

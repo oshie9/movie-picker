@@ -204,7 +204,30 @@ function Grid({ scrollY, topInset, onQuickLog }: GridProps) {
   );
 
   const list = gridSize === 'list';
-  const entering = fadeIn ? FadeIn.duration(220) : undefined;
+  const entering = useMemo(() => (fadeIn ? FadeIn.duration(220) : undefined), [fadeIn]);
+
+  // Stable between renders, so rows only redraw when something they show changes.
+  const renderItem = useCallback(
+    ({ item }: { item: LogEntry }) => (
+      <Animated.View entering={entering}>
+        {list ? (
+          <FilmListRow entry={item} averageRating={averages[item.imdbID]?.r} />
+        ) : (
+          <PosterCard
+            entry={item}
+            averageRating={averages[item.imdbID]?.r}
+            settings={settings}
+            width={cell}
+            selecting={selecting}
+            selected={selected?.has(item.imdbID) ?? false}
+            onToggle={onToggle}
+            onHold={listsOn ? onHold : undefined}
+          />
+        )}
+      </Animated.View>
+    ),
+    [entering, list, averages, settings, cell, selecting, selected, onToggle, onHold, listsOn],
+  );
 
   if (showingLists) {
     return <ListsCollection header={header} onScroll={onScroll} contentStyle={{ paddingTop: topInset, paddingBottom: insets.bottom + 80 }} />;
@@ -244,24 +267,7 @@ function Grid({ scrollY, topInset, onQuickLog }: GridProps) {
               {entries.length ? emptyText(filter, refinement) : 'Tap + to find and log your first film.'}
             </Text>
           }
-          renderItem={({ item }) => (
-            <Animated.View entering={entering}>
-              {list ? (
-                <FilmListRow entry={item} averageRating={averages[item.imdbID]?.r} />
-              ) : (
-                <PosterCard
-                  entry={item}
-                  averageRating={averages[item.imdbID]?.r}
-                  settings={settings}
-                  width={cell}
-                  selecting={selecting}
-                  selected={selected?.has(item.imdbID) ?? false}
-                  onToggle={onToggle}
-                  onHold={listsOn ? onHold : undefined}
-                />
-              )}
-            </Animated.View>
-          )}
+          renderItem={renderItem}
           extraData={selected}
         />
       </Animated.View>

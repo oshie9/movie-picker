@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, colors, radius, space, haptics } from '@/design';
+import { Button, colors, haptics, imageCache, radius, space } from '@/design';
 import { StretchyHeader, useStretchyScroll } from '@/components/stretchy-header';
 import { SwipeDeck, type DeckFilm } from './swipe-deck';
 import { useAccount } from '@/lib/account';
@@ -321,7 +321,7 @@ function Shortlist({ state, me }: { state: PartyState; me: string }) {
               accessibilityRole={isHost ? 'button' : undefined}>
               <Text style={styles.rank}>{i + 1}</Text>
               <View style={styles.thumb}>
-                {film.poster ? <Image source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+                {film.poster ? <Image cachePolicy={imageCache} source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.memberName} numberOfLines={2}>{film.title}</Text>

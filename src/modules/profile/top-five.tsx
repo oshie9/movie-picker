@@ -4,7 +4,7 @@ import { SymbolView } from 'expo-symbols';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 
-import { colors, haptics, PressableScale, radius, shadow, size, space, TILE_PRESS_SCALE, type } from '@/design';
+import { colors, haptics, imageCache, PressableScale, radius, shadow, size, space, TILE_PRESS_SCALE, type } from '@/design';
 
 import type { PinnedFilm } from './store';
 
@@ -40,7 +40,7 @@ export function TopFive({ films }: { films: (PinnedFilm | null)[] }) {
               style={[{ width: w, height: w * 1.5, borderRadius: radius.poster }, centre ? shadow.rim : shadow.card]}>
               <View style={[styles.poster, centre ? styles.centre : styles.side]}>
               {film?.poster ? (
-                <Image source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+                <Image cachePolicy={imageCache} source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
               ) : film ? (
                 <Text style={styles.fallback} numberOfLines={4}>{film.title}</Text>
               ) : (

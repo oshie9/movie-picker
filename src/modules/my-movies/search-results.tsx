@@ -1,12 +1,14 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Button, colors, PressableScale, size, space, type } from '@/design';
+import { Button, colors, FadeInContent, imageCache, prefetchImages, PressableScale, size, Skeleton, space, type } from '@/design';
 import { starString, useLog } from '@/lib/store';
 import type { LogEntry, SearchResult } from '@/lib/types';
 import { isOfflineError, peekSearch, searchFilms } from '@/modules/search';
+
+import { sized } from './poster-card';
 
 /**
  * Forgiving film search results (logic from the Search module). Same plain list layout as before,
@@ -29,7 +31,9 @@ export function SearchResults({ query }: { query: string }) {
     const t = setTimeout(async () => {
       try {
         const results = await searchFilms(query);
-        if (!cancelled) setState({ query, results, error: null, offline: false });
+        if (cancelled) return;
+        prefetchImages(results.slice(0, 8).map((r) => (r.poster ? sized(r.poster, 56) : null)));
+        setState({ query, results, error: null, offline: false });
       } catch (e) {
         if (cancelled) return;
         setState((prev) => ({
@@ -58,11 +62,11 @@ export function SearchResults({ query }: { query: string }) {
         action={<Button title="Try Again" variant="secondary" onPress={retry} />}
       />
     );
-  } else if (loading && !results.length) body = <ActivityIndicator style={styles.spinner} color={colors.textSecondary} />;
+  } else if (loading && !results.length) body = <SkeletonRows />;
   else if (!results.length) body = <Message title="No films found" text="Try fewer words, or just the start of the title." />;
   else {
     body = (
-      <View style={[styles.rows, loading && styles.stale]}>
+      <FadeInContent style={[styles.rows, loading && styles.stale]}>
         {results.map((item) => {
           const logged = get(item.imdbID);
           return (
@@ -75,7 +79,7 @@ export function SearchResults({ query }: { query: string }) {
               accessibilityLabel={`${item.title}${item.year ? `, ${item.year}` : ''}`}
             >
               <View style={styles.thumb}>
-                {item.poster ? <Image source={item.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
+                {item.poster ? <Image source={sized(item.poster, 56)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} cachePolicy={imageCache} recyclingKey={item.imdbID} /> : null}
               </View>
               <View style={styles.text}>
                 <Text style={type.headline} numberOfLines={2}>{item.title}</Text>
@@ -85,7 +89,7 @@ export function SearchResults({ query }: { query: string }) {
             </PressableScale>
           );
         })}
-      </View>
+      </FadeInContent>
     );
   }
 
@@ -113,6 +117,23 @@ function initial(query: string): SearchState {
   return cached ? { query, results: cached, error: null, offline: false } : { query: '', results: [], error: null, offline: false };
 }
 
+/** Placeholder rows shaped like results (poster, title, year) while the first search loads. */
+function SkeletonRows() {
+  return (
+    <View style={styles.rows} accessibilityLabel="Searching">
+      {Array.from({ length: 6 }, (_, i) => (
+        <View key={i} style={styles.result}>
+          <Skeleton width={48} height={72} radius={6} />
+          <View style={styles.text}>
+            <Skeleton width={`${70 - (i % 3) * 12}%`} height={17} radius={4} />
+            <Skeleton width={40} height={13} radius={4} style={styles.yearLine} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function Message({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
   return (
     <View style={styles.message}>
@@ -133,7 +154,7 @@ const styles = StyleSheet.create({
   rows: { gap: space.md },
   result: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   text: { flex: 1, gap: 2 },
-  spinner: { marginTop: 48 },
+  yearLine: { marginTop: 6 },
   stale: { opacity: 0.6 },
   message: { alignItems: 'center', gap: space.sm, marginTop: 48, paddingHorizontal: space.xl },
   center: { textAlign: 'center' },

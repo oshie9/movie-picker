@@ -1,9 +1,9 @@
 import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { Button, colors, haptics, PressableScale, radius, size, space, TILE_PRESS_SCALE, type } from '@/design';
+import { Button, colors, haptics, imageCache, PressableScale, Skeleton, SkeletonPoster, radius, size, space, TILE_PRESS_SCALE, type } from '@/design';
 import { getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
 import { searchFilms } from '@/modules/search';
@@ -43,6 +43,7 @@ export function PickScreen() {
   }, [query]);
   // Search results replace your films while the search bar holds two or more letters.
   const results = query.trim().length >= 2 && found ? found.items : null;
+  const searching = query.trim().length >= 2 && found?.q !== query.trim();
 
   const mine = useMemo<Item[]>(() => entries
     .filter((e) => (banner ? !!e.backdrop : e.status === 'watched'))
@@ -82,6 +83,11 @@ export function PickScreen() {
       ) : null}
       {note ? <Text style={[type.footnote, { color: colors.danger, marginBottom: space.md }]}>{note}</Text> : null}
       <Text style={type.eyebrow}>{results ? 'RESULTS' : banner ? 'FROM YOUR FILMS' : 'YOUR FILMS'}</Text>
+      {searching ? (
+        <View style={styles.searching}>
+          {[0, 1, 2].map((i) => <SkeletonPoster key={i} width={(width - size.gutter * 2 - GAP * 2) / 3} />)}
+        </View>
+      ) : null}
     </View>
   );
 
@@ -120,9 +126,9 @@ export function PickScreen() {
             <PressableScale onPress={() => choose(item)} haptic="select" scale={TILE_PRESS_SCALE} accessibilityRole="button" accessibilityLabel={item.title}
               style={{ width: tileW, marginBottom: GAP }}>
               <View style={[styles.tile, { height: wide ? tileW * 0.5625 : tileW * 1.5 }, current === item.imdbID && styles.selected]}>
-                {art ? <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} recyclingKey={item.imdbID} cachePolicy="memory-disk" />
+                {art ? <Image cachePolicy={imageCache} source={art} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} recyclingKey={item.imdbID} />
                   : <Text style={styles.fallback} numberOfLines={3}>{item.title}</Text>}
-                {busy === item.imdbID ? <View style={styles.busy}><ActivityIndicator color={colors.text} /></View> : null}
+                {busy === item.imdbID ? <Skeleton style={StyleSheet.absoluteFill} radius={radius.poster} /> : null}
               </View>
               {wide ? <Text style={[type.footnote, { marginTop: 4 }]} numberOfLines={1}>{item.title}</Text> : null}
             </PressableScale>
@@ -143,6 +149,7 @@ const styles = StyleSheet.create({
   },
   selected: { borderWidth: 2, borderColor: colors.accent },
   fallback: { ...type.caption, color: colors.text, textAlign: 'center', padding: space.sm },
+  searching: { flexDirection: 'row', gap: GAP, marginTop: space.md },
   busy: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   empty: { textAlign: 'center', marginTop: space.xxl },
 });

@@ -2,10 +2,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, Stack, usePreventRemove, useNavigation } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, Easing, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Animated, Easing, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AmbientGlow, Button, colors, haptics, IconButton, space } from '@/design';
+import { AmbientGlow, Button, colors, haptics, IconButton, SkeletonPoster, space } from '@/design';
 import { useLog } from '@/lib/store';
 
 import { Carousel, type CarouselFilm } from '../landing/carousel';
@@ -183,7 +183,7 @@ function CloseButton({ onPress }: { onPress: () => void }) {
 function Loading() {
   return (
     <View style={styles.center}>
-      <ActivityIndicator color={colors.text} />
+      <SkeletonPoster width={180} />
       <Text style={[styles.lead, { textAlign: 'center', marginTop: space.lg }]}>Finding films…</Text>
     </View>
   );

@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { Stack, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { colors, ListGroup, ListRow, radius, size, space, type } from '@/design';
+import { colors, imageCache, ListGroup, ListRow, radius, size, space, type } from '@/design';
 
 import { useProfile } from './store';
 
@@ -22,7 +22,7 @@ export function FavouritesScreen() {
               onPress={() => router.push({ pathname: '/profile/pick', params: { mode: 'favourite', slot: String(slot) } })}
               leading={
                 <View style={styles.thumb}>
-                  {film?.poster ? <Image source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" />
+                  {film?.poster ? <Image cachePolicy={imageCache} source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" />
                     : <Text style={[type.headline, { color: slot === 0 ? colors.text : colors.textSecondary }]}>{slot + 1}</Text>}
                 </View>
               } />

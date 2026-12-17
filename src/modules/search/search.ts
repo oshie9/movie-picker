@@ -1,3 +1,4 @@
+import { cachedJson, DAY } from '@/design';
 import { searchFilms as omdbSearch } from '@/lib/api';
 import type { SearchResult } from '@/lib/types';
 
@@ -77,17 +78,17 @@ function tmdbSearch(query: string): Promise<TmdbMovie[]> {
   return p;
 }
 
+/** TMDB id to IMDb id never changes, so it is kept on the phone (shared design-kit cache) across launches. */
 async function imdbIdFor(tmdbId: number): Promise<string | null> {
   if (imdbIds.has(tmdbId)) return imdbIds.get(tmdbId)!;
-  try {
-    const res = await get(`${TMDB_URL}/movie/${tmdbId}/external_ids?api_key=${TMDB_KEY}`);
-    const id = res.ok ? (((await res.json()).imdb_id as string | null) || null) : null;
-    if (res.ok) imdbIds.set(tmdbId, id);
-    return id;
-  } catch (e) {
-    if (isOfflineError(e)) throw e; // don't cache an empty result just because the signal dropped
-    return null;
-  }
+  const data = await cachedJson<{ imdb_id?: string | null }>(
+    `${TMDB_URL}/movie/${tmdbId}/external_ids?api_key=${TMDB_KEY}`,
+    { fresh: 365 * DAY, maxStale: 365 * DAY },
+  );
+  if (!data) return null; // network failed: don't remember, try again next time
+  const id = data.imdb_id || null;
+  imdbIds.set(tmdbId, id);
+  return id;
 }
 
 /** Typo score first; among near-equal matches, films more people have rated come first. */
@@ -126,6 +127,7 @@ export async function searchFilms(query: string): Promise<SearchResult[]> {
 
   const top = ranked.slice(0, MAX_RESULTS);
   const ids = await Promise.all(top.map((r) => imdbIdFor(r.movie.id)));
+  if (top.length && ids.every((id) => id === null)) throw new OfflineError(); // lookups all failed: signal dropped
   const out: SearchResult[] = [];
   top.forEach(({ movie }, i) => {
     const imdbID = ids[i];

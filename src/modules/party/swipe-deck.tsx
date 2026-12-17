@@ -18,7 +18,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
-import { colors, haptics, RatingsRow, space, spring } from '@/design';
+import { colors, haptics, imageCache, prefetchImages, RatingsRow, space, spring } from '@/design';
 import { formatRuntime, getFilm } from '@/lib/api';
 import { CastRow } from '@/modules/film-cast';
 import { TrailerPill } from '@/modules/film-trailer';
@@ -148,7 +148,7 @@ export function SwipeDeck({ films, onChoose, allowLove }: Props) {
   // Load the next few posters before they're needed, so a new card never pops in.
   const upcoming = films.slice(1, LAYERS + 2).map((f) => f.poster).filter((p): p is string => !!p).join('|');
   useEffect(() => {
-    if (upcoming) Image.prefetch(upcoming.split('|'));
+    if (upcoming) prefetchImages(upcoming.split('|'));
   }, [upcoming]);
 
   const byKey = (key: string) => films.find((f) => f.key === key);
@@ -406,7 +406,7 @@ function Card({ film, width, height, screenW, threshold, stack, dragX, dragY, pr
       <View style={[styles.face, shape]}>
         <View style={{ width, height: width * 1.5 }}>
           {film.poster ? (
-            <Image source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={film.key} transition={0} />
+            <Image cachePolicy={imageCache} source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={film.key} transition={0} />
           ) : (
             <View style={styles.noPoster}><Text style={styles.noPosterText}>{film.title}</Text></View>
           )}
@@ -468,7 +468,7 @@ export function DetailsSheet({ film, plot, onClose }: { film: DeckFilm | null; p
           <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
             <View style={styles.sheetArt}>
               {film.backdrop || film.poster ? (
-                <Image source={film.backdrop ?? film.poster} style={StyleSheet.absoluteFill} contentFit="cover" />
+                <Image cachePolicy={imageCache} source={film.backdrop ?? film.poster} style={StyleSheet.absoluteFill} contentFit="cover" />
               ) : null}
               <LinearGradient colors={['rgba(28,28,30,0)', '#1C1C1E']} locations={[0.4, 1]} style={StyleSheet.absoluteFill} />
             </View>

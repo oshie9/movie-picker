@@ -7,7 +7,7 @@ import Animated, {
   Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming,
 } from 'react-native-reanimated';
 
-import { spring } from '@/design';
+import { imageCache, spring } from '@/design';
 
 import type { Tier } from './data';
 
@@ -41,14 +41,14 @@ export function Trophy({ tier, width, locked, unlock, animate = true }: {
   const band = useAnimatedStyle(() => ({ transform: [{ translateX: sweep.get() * width * 1.2 }, { rotate: '20deg' }] }));
 
   const art = (
-    <Image source={tier.art} style={{ width, height }} contentFit="contain"
+    <Image cachePolicy={imageCache} source={tier.art} style={{ width, height }} contentFit="contain"
       tintColor={locked ? '#1E1E22' : undefined} />
   );
 
   return (
     <Animated.View style={[{ width, height }, body]}>
       {locked || !unlock || !animate ? art : (
-        <MaskedView style={{ width, height }} maskElement={<Image source={tier.art} style={{ width, height }} contentFit="contain" />}>
+        <MaskedView style={{ width, height }} maskElement={<Image cachePolicy={imageCache} source={tier.art} style={{ width, height }} contentFit="contain" />}>
           {art}
           <Animated.View style={[styles.band, { height: height * 1.4, top: -height * 0.2, width: width * 0.35, left: width * 0.32 }, band]} pointerEvents="none">
             <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']}
