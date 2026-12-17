@@ -11,6 +11,7 @@ import { DiscoverSettingsSection } from '@/modules/home';
 import { ListsSettingsSection } from '@/modules/lists';
 import { MyMoviesSettingsSection } from '@/modules/my-movies';
 import { PartySettingsSection } from '@/modules/party';
+import { RecsSettingsSection } from '@/modules/recs';
 import { useProfile } from '@/modules/profile';
 import { SyncSettingsSection } from '@/modules/sync';
 
@@ -61,6 +62,7 @@ export function SettingsScreen() {
         </ListGroup>
         <SyncSettingsSection />
         <DiscoverSettingsSection />
+        <RecsSettingsSection />
         <MyMoviesSettingsSection />
         <ListsSettingsSection />
         <PartySettingsSection />

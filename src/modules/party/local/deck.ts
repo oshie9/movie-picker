@@ -1,5 +1,6 @@
 import { starString } from '@/lib/store';
 import type { LogEntry } from '@/lib/types';
+import { getRecsSettings, recommendFromSeeds } from '@/modules/recs';
 
 import type { DeckFilm } from '../swipe-deck';
 
@@ -188,37 +189,74 @@ export async function buildLocalDeck(entries: LogEntry[], options: DeckOptions):
     }
   }
 
-  // 2. Picks from your taste: related films for your top-rated watches.
-  const seeds = [...watched]
-    .filter((e) => (e.rating ?? 0) >= 3.5 || e.favorite)
-    .sort((a, b) => (b.rating ?? 0) + (b.favorite ? 0.5 : 0) - ((a.rating ?? 0) + (a.favorite ? 0.5 : 0)))
-    .slice(0, 6);
-  const scored = new Map<number, { movie: RawMovie; score: number; because: LogEntry; best: number }>();
-  await Promise.all(
-    seeds.map(async (seed) => {
-      const id = await tmdbIdForImdb(seed.imdbID);
-      if (!id) return;
-      const data = await tmdb<{ results?: RawMovie[] }>(`/movie/${id}/recommendations`);
-      const weight = (seed.rating ?? 3.5) - 2.75 + (seed.favorite ? 1 : 0);
-      (data?.results ?? []).forEach((m, i) => {
-        if (m.adult) return;
-        const points = weight / (1 + i / 4);
-        const row = scored.get(m.id) ?? { movie: m, score: 0, because: seed, best: 0 };
-        row.score += points;
-        if (points > row.best) {
-          row.best = points;
-          row.because = seed;
-        }
-        scored.set(m.id, row);
-      });
-    }),
-  );
-  const ranked = [...scored.values()]
-    .map((r) => ({ ...r, key: r.score + Math.random() * 0.6 }))
-    .sort((a, b) => b.key - a.key);
-  const pickCandidates = ranked
-    .map((r) => ({ ...fromTmdb(r.movie), reason: `Because you liked ${r.because.title}` }))
-    .filter((f) => genreOk(f.genres) && fresh(f));
+  // 2. Picks from your taste: the shared engine (src/modules/recs) when its Party switch is on, with
+  // a reason per card ("Because you loved X and Y"); the older related-list weighting otherwise or if it fails.
+  let tasteMovies: RawMovie[] = [];
+  const smartPicks = async (): Promise<DeckFilm[]> => {
+    if (!getRecsSettings().party) return [];
+    const seeds = watched
+      .filter((e) => (e.rating ?? 0) >= 3.5 || e.favorite)
+      .sort((a, b) => (b.rating ?? 0) + (b.favorite ? 0.5 : 0) - ((a.rating ?? 0) + (a.favorite ? 0.5 : 0)))
+      .slice(0, 8)
+      .map((e) => ({
+        imdbID: e.imdbID, title: e.title, weight: (e.rating ?? 3.5) - 2.75 + (e.favorite ? 1 : 0),
+        verb: ((e.rating ?? 0) >= 4.5 || e.favorite ? 'loved' : 'liked') as 'loved' | 'liked',
+      }));
+    if (!seeds.length) return [];
+    const recs = await recommendFromSeeds(seeds, { limit: 40, depth: 40, exclude: includeRewatches ? undefined : { keys: seenKeys } }).catch(() => []);
+    // The wildcard looks just outside these, so hand it the same films in TMDB's raw shape.
+    tasteMovies = recs.map((r) => ({
+      id: r.tmdbId, title: r.title, release_date: r.year, poster_path: r.posterPath,
+      backdrop_path: r.backdrop ? r.backdrop.replace(/^.*\/w1280/, '') : null,
+      genre_ids: r.genres.map((g) => GENRES.find((x) => x.name === g)?.id).filter((id): id is number => id != null),
+      overview: r.overview, vote_average: r.voteAverage, vote_count: r.voteCount,
+    }));
+    // A little shuffle so each party gets a new mix, with the closest matches still most likely.
+    return recs
+      .map((r) => ({ r, key: r.score * (0.75 + Math.random() * 0.5) }))
+      .sort((a, b) => b.key - a.key)
+      .map(({ r }) => ({
+        key: `tmdb:${r.tmdbId}`, tmdbId: r.tmdbId, title: r.title, year: r.year || null,
+        poster: r.posterPath ? `${TMDB_IMG}/w500${r.posterPath}` : r.poster, backdrop: r.backdrop, genres: r.genres,
+        overview: r.overview || null, reason: r.tasteReason,
+      }));
+  };
+  const legacyPicks = async (): Promise<DeckFilm[]> => {
+    const seeds = [...watched]
+      .filter((e) => (e.rating ?? 0) >= 3.5 || e.favorite)
+      .sort((a, b) => (b.rating ?? 0) + (b.favorite ? 0.5 : 0) - ((a.rating ?? 0) + (a.favorite ? 0.5 : 0)))
+      .slice(0, 6);
+    const scored = new Map<number, { movie: RawMovie; score: number; because: LogEntry; best: number }>();
+    await Promise.all(
+      seeds.map(async (seed) => {
+        const id = await tmdbIdForImdb(seed.imdbID);
+        if (!id) return;
+        const data = await tmdb<{ results?: RawMovie[] }>(`/movie/${id}/recommendations`);
+        const weight = (seed.rating ?? 3.5) - 2.75 + (seed.favorite ? 1 : 0);
+        (data?.results ?? []).forEach((m, i) => {
+          if (m.adult) return;
+          const points = weight / (1 + i / 4);
+          const row = scored.get(m.id) ?? { movie: m, score: 0, because: seed, best: 0 };
+          row.score += points;
+          if (points > row.best) {
+            row.best = points;
+            row.because = seed;
+          }
+          scored.set(m.id, row);
+        });
+      }),
+    );
+    const ranked = [...scored.values()]
+      .map((r) => ({ ...r, key: r.score + Math.random() * 0.6 }))
+      .sort((a, b) => b.key - a.key);
+    tasteMovies = [...tasteMovies, ...ranked.map((r) => r.movie)];
+    const pickCandidates = ranked
+      .map((r) => ({ ...fromTmdb(r.movie), reason: `Because you liked ${r.because.title}` }))
+      .filter((f) => genreOk(f.genres) && fresh(f));
+    return pickCandidates;
+  };
+  const smart = (await smartPicks()).filter((f) => genreOk(f.genres) && fresh(f));
+  const pickCandidates = smart.length >= pickQuota ? smart : [...smart, ...(await legacyPicks())];
   const picks: DeckFilm[] = [];
   for (const film of await withinBudget(pickCandidates, maxMinutes, pickQuota + 6)) take(film, picks);
 
@@ -249,7 +287,7 @@ export async function buildLocalDeck(entries: LogEntry[], options: DeckOptions):
   }
 
   if (options.wildcard) {
-    const card = await findWildcard(ranked.map((r) => r.movie), wanted, maxMinutes, (f) => fresh(f));
+    const card = await findWildcard(tasteMovies, wanted, maxMinutes, (f) => fresh(f));
     if (card) {
       // Somewhere in the middle, never first or last.
       const at = Math.min(deck.length, Math.max(1, Math.floor(deck.length * (0.3 + Math.random() * 0.5))));

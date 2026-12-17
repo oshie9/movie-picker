@@ -14,7 +14,7 @@ import { setProfile, type ProfileData } from '@/modules/profile/store';
 const LOG_KEY = 'log:v1';
 const PROFILE_KEY = 'profile:v1';
 const CODE_KEY = 'sync:recovery-code';
-export const BACKED_UP_KEYS = [LOG_KEY, PROFILE_KEY, CODE_KEY, 'my-movies:settings:v1', 'party:local-settings', 'achievements:v1', 'lists:v1', 'lists:settings:v1', 'design:badges:v1', 'home:sections:v1'];
+export const BACKED_UP_KEYS = [LOG_KEY, PROFILE_KEY, CODE_KEY, 'my-movies:settings:v1', 'party:local-settings', 'achievements:v1', 'lists:v1', 'lists:settings:v1', 'design:badges:v1', 'home:sections:v1', 'recs:settings:v1'];
 
 /** Photos bigger than this stay on the phone only (keeps the free tier light). */
 const MAX_PHOTO_BYTES = 1_500_000;

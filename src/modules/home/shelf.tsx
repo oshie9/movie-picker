@@ -24,7 +24,9 @@ export function FeedShelf({ row, seeAll = true, onParty, header = true }: {
   const menu = usePosterMenu();
   const renderItem = useCallback(({ item: f }: { item: FeedFilm }) => (
     <Poster tmdbId={f.tmdbId} title={f.title} year={f.year} poster={f.poster} width={POSTER_WIDTH}
-      caption={f.outside ? 'Something different' : row.caption === 'because' && f.because ? `Like ${f.because.title}` : f.year}
+      caption={f.outside ? 'Something different'
+        : row.caption === 'reason' && f.reason ? f.reason
+          : row.caption === 'because' && f.because ? `Like ${f.because.title}` : f.year}
       onLongPress={menu ? () => menu.open(f) : undefined} />
   ), [menu, row.caption]);
   if (row.pending) return <SkeletonShelf posterWidth={POSTER_WIDTH} />;

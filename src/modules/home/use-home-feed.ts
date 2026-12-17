@@ -17,6 +17,8 @@ export type FeedFilm = TmdbFilm & {
   because?: LogEntry;
   /** One of the 1-in-8 picks from outside your usual taste. */
   outside?: boolean;
+  /** Why it's here, from the recommendation engine ("Because you loved Ex Machina"). */
+  reason?: string;
 };
 
 export type FeedRow = {
@@ -25,8 +27,8 @@ export type FeedRow = {
   /** Small line above the title, e.g. "BECAUSE YOU WATCHED". */
   eyebrow?: string;
   films: FeedFilm[];
-  /** How to caption each poster. */
-  caption: 'because' | 'year';
+  /** How to caption each poster. 'reason' uses the engine's short reason ("Same director"). */
+  caption: 'because' | 'year' | 'reason';
   /** Still loading: show a skeleton shelf. */
   pending?: boolean;
 };

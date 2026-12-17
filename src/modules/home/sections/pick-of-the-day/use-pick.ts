@@ -7,9 +7,13 @@ import { filmKey } from '../../recommend';
 import type { FeedFilm } from '../../use-home-feed';
 import { useDiscover } from '../context';
 import { choosePickOfTheDay, dayKey, tasteRanked } from '../engine';
+import { useSmartTaste } from '../use-smart-taste';
 
-/** Today's pick, saved so it stays the same all day (and across restarts). Swaps only if you watch it. */
-const KEY = 'home:pick-of-day:v1';
+/**
+ * Today's pick, saved so it stays the same all day (and across restarts). Swaps only if you watch it.
+ * v2: picked by the recommendation engine (a new key so today's pick comes from it straight away).
+ */
+const KEY = 'home:pick-of-day:v2';
 type Saved = { day: string; film: FeedFilm };
 
 let saved: Saved | null = null;
@@ -40,14 +44,17 @@ export function usePickOfTheDay(): { film: FeedFilm | null; loading: boolean } {
     [entries],
   );
   const day = dayKey();
+  const smart = useSmartTaste('pickOfTheDay');
   const kept = stored?.day === day && !watched.has(filmKey(stored.film.title, stored.film.year)) ? stored.film : null;
-  const fresh = kept || feed.loading
+  // The engine's list as soon as it's ready; the older ranking only once the engine is off, failed or too slow.
+  const waiting = smart.films ? false : feed.loading || smart.loading;
+  const fresh = kept || waiting
     ? null
-    : choosePickOfTheDay(tasteRanked(feed).filter((f) => !watched.has(filmKey(f.title, f.year))), day);
+    : choosePickOfTheDay(tasteRanked(feed, smart.films).filter((f) => !watched.has(filmKey(f.title, f.year))), day);
 
   useEffect(() => {
     if (fresh) save({ day, film: fresh });
   }, [fresh, day]);
 
-  return { film: kept ?? fresh, loading: !kept && feed.loading };
+  return { film: kept ?? fresh, loading: !kept && waiting };
 }

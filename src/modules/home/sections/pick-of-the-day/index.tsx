@@ -89,6 +89,7 @@ function PickCard({ film, w, h }: { film: FeedFilm; w: number; h: number }) {
         <Animated.View key={film.tmdbId} entering={FadeIn.duration(420)} style={styles.words} pointerEvents="box-none">
           <TitleArt title={film.title} tmdbId={film.tmdbId} maxWidth={w - 80} maxHeight={84} />
           {meta ? <Text style={styles.meta} numberOfLines={1}>{meta}</Text> : null}
+          {film.reason ? <Text style={styles.reason} numberOfLines={1}>{film.reason}</Text> : null}
           <View style={styles.buttons}>
             <Button title="Details" icon="info.circle.fill" variant="primary" flex onPress={openFilm} haptic="press" />
             {listsOn ? <Button title="Add to List" icon="text.badge.plus" variant="glass" flex onPress={addToList} haptic="tap" /> : null}
@@ -111,5 +112,6 @@ const styles = StyleSheet.create({
   labelText: { ...type.footnote, fontWeight: '600', color: colors.text },
   words: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: space.lg, paddingTop: 0, alignItems: 'center' },
   meta: { ...type.subheadline, fontWeight: '500', color: colors.metaOnArt, marginTop: space.md, textAlign: 'center' },
+  reason: { ...type.footnote, fontWeight: '500', color: colors.metaOnArt, opacity: 0.8, marginTop: 4, textAlign: 'center' },
   buttons: { flexDirection: 'row', gap: 10, marginTop: space.lg, alignSelf: 'stretch' },
 });
