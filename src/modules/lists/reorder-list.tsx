@@ -18,7 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { colors, haptics, PressableScale, radius, spring, type } from '@/design';
+import { colors, haptics, PressableScale, radius, spring, type, WatchedMark } from '@/design';
 import { starString } from '@/lib/store';
 import type { LogEntry } from '@/lib/types';
 
@@ -218,6 +218,7 @@ const Row = memo(function Row({ film, index, ranked, editing, entryFor, onOpen, 
           {ranked ? <Text style={styles.rank}>{index + 1}</Text> : null}
           <View style={styles.thumb}>
             {film.poster ? <Image source={sized(film.poster, 56)} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" recyclingKey={key} /> : null}
+            <WatchedMark imdbID={film.imdbID} title={film.title} year={film.year} size={14} />
           </View>
           <View style={styles.text}>
             <Text style={type.headline} numberOfLines={1}>{film.title}</Text>
