@@ -13,6 +13,7 @@ import { DetailsSheet, SwipeDeck, type Choice, type DeckFilm } from '../swipe-de
 import { buildLocalDeck, drawOne, shuffledFor } from './deck';
 import type { FinalCard } from './final-three';
 import { HoldPill } from './hold-button';
+import { Leaderboard, rankCards } from './leaderboard';
 import { MatchPill, type MatchEvent } from './match-pill';
 import { takePresetDeck } from './preset';
 import { Reveal, type Winner } from './reveal';
@@ -315,14 +316,13 @@ function tally(game: Game): Tally[] {
 function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; onLock: (winner: Winner) => void }) {
   const insets = useSafeAreaInsets();
   const everyone = game.players.length;
-  // Every film everyone said yes to; if there's none, the three that came closest.
-  const [cards] = useState(() => {
-    const all = tally(game);
-    const perfect = all.filter((t) => t.yes === everyone);
-    return perfect.length ? perfect : all.slice(0, 3);
-  });
+  // Every film anyone picked, most votes first, with who picked it.
+  const [cards] = useState(() => rankCards(tally(game), game.players, game.choices));
   const matches = cards.filter((t) => t.yes === everyone).length;
+  // Decide for Us draws from the top: every film everyone said yes to, else the three that came closest.
+  const pool = matches || Math.min(3, cards.length);
   const [selected, setSelected] = useState(0);
+  const [view, setView] = useState<'ranked' | 'browse'>('ranked');
   const [rolling, setRolling] = useState(false);
   const [info, setInfo] = useState<DeckFilm | null>(null);
   const { width } = useWindowDimensions();
@@ -332,21 +332,22 @@ function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; o
 
   /** "Choose for us": the passes shuffle, slowing down like a roulette wheel, then land. */
   const decide = () => {
-    if (rolling || cards.length < 2) return;
-    const tickets = cards.flatMap((t, i) => Array.from({ length: 1 + t.love + (t.yes === everyone ? 1 : 0) }, () => i));
+    if (rolling || pool < 2) return;
+    const tickets = cards.slice(0, pool).flatMap((t, i) => Array.from({ length: 1 + t.love + (t.yes === everyone ? 1 : 0) }, () => i));
     const landing = drawOne(tickets) ?? 0;
-    const steps = 7 + ((landing - selected + cards.length * 3) % cards.length);
+    const from = selected < pool ? selected : 0;
+    const steps = 7 + ((landing - from + pool * 3) % pool);
     setRolling(true);
     let t = 0;
     for (let k = 1; k <= steps; k++) {
       t += 90 + k * k * 6;
       timers.current.push(setTimeout(() => {
-        setSelected((selected + k) % cards.length);
+        setSelected((from + k) % pool);
+        if (k < steps) haptics.select();
         if (k === steps) {
           haptics.success();
           setRolling(false);
         }
-        // The carousel ticks as each poster passes the centre.
       }, t));
     }
   };
@@ -398,13 +399,21 @@ function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; o
   }));
   return (
     <Animated.View style={{ flex: 1, opacity: fade }}>
+      <AmbientGlow image={cards[selected]?.film.backdrop ?? cards[selected]?.film.poster} strength={0.55} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: insets.top + 56, paddingBottom: space.lg }}
         contentInsetAdjustmentBehavior="never" showsVerticalScrollIndicator={false}>
         <Text style={[styles.h1, styles.resultsTitle]}>{heading}</Text>
         <Text style={[styles.lead, styles.resultsTitle]}>
-          {matches ? 'Swipe through, talk it over, then lock one in.' : 'Nobody agreed on everything. These came closest.'}
+          {view === 'ranked'
+            ? 'Ranked by votes. Tap to choose, tap again for details.'
+            : matches ? 'Swipe through, talk it over, then lock one in.' : 'Nobody agreed on everything. These came closest.'}
         </Text>
         <View style={{ marginTop: space.xl }}>
+          {view === 'ranked' ? (
+            <Leaderboard cards={cards} players={everyone} selected={selected}
+              onSelect={(i) => { if (!rolling) setSelected(i); }}
+              onOpen={(i) => setInfo(cards[i]?.film ?? null)} />
+          ) : (
           <Carousel
             width={width}
             films={finalists}
@@ -414,12 +423,17 @@ function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; o
             onCentre={(i) => { if (!rolling) setSelected(i); }}
             onOpen={(i) => setInfo(cards[i]?.film ?? null)}
           />
+          )}
         </View>
       </ScrollView>
+      <IconButton icon={view === 'ranked' ? 'rectangle.stack' : 'list.number'}
+        accessibilityLabel={view === 'ranked' ? 'Browse posters' : 'Show ranking'} haptic="select"
+        onPress={() => setView((v) => (v === 'ranked' ? 'browse' : 'ranked'))}
+        style={[styles.viewToggle, { top: insets.top + 6 }]} />
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
         <HoldPill label="Lock It In" hint="Press and hold" onComplete={lock} />
         <View style={styles.footerRow}>
-          {cards.length > 1 ? (
+          {pool > 1 ? (
             <Button title="Decide for Us" icon="dice.fill" variant="glass" onPress={decide} disabled={rolling} flex haptic="tap" />
           ) : null}
           <Button title="Start Over" variant="plain" onPress={onAgain} flex haptic="tap" />
@@ -434,6 +448,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: space.xl, backgroundColor: colors.background },
   close: { position: 'absolute', left: space.lg },
+  viewToggle: { position: 'absolute', right: space.lg },
   h1: { fontSize: 34, lineHeight: 40, fontWeight: '800', letterSpacing: -0.6, color: colors.text },
   lead: { fontSize: 15, lineHeight: 22, color: colors.textSecondary, marginTop: space.sm },
   swipeTop: { height: 74, justifyContent: 'center' },
