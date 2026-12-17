@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,6 +12,7 @@ import {
 } from '@/design';
 
 import { GENRES } from './deck';
+import { SetupBackdrop } from './setup-backdrop';
 import type { LocalSettings } from './settings';
 
 const MAX_PLAYERS = 8;
@@ -25,13 +27,15 @@ type Props = {
   onStart: () => void;
   /** A ready-made deck from another page (e.g. a Home row): its title and how many films. */
   preset?: { title: string; count: number } | null;
+  /** Posters for the blurred room behind the steps (your films, or the ready-made deck). */
+  posters?: string[];
 };
 
 /**
  * Pass-the-phone setup, one question per screen like setting up a new iPhone:
  * who's watching, how many films, genres, how much time you have, then a few last options.
  */
-export function SetupFlow({ settings, update, onStart, preset }: Props) {
+export function SetupFlow({ settings, update, onStart, preset, posters = [] }: Props) {
   const steps = preset ? PRESET_STEPS : ALL_STEPS;
   const STEPS = steps.length;
   const insets = useSafeAreaInsets();
@@ -85,6 +89,8 @@ export function SetupFlow({ settings, update, onStart, preset }: Props) {
   }
 
   return (
+    <View style={{ flex: 1 }}>
+    <SetupBackdrop posters={posters} step={step} />
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <View style={[styles.topBar, { paddingTop: insets.top + 4 }]}>
         <IconButton icon={step === 0 ? 'xmark' : 'chevron.backward'} onPress={back} haptic={null}
@@ -113,6 +119,7 @@ export function SetupFlow({ settings, update, onStart, preset }: Props) {
         </Pressable>
       </View>
     </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -127,23 +134,68 @@ function Dot({ on, done }: { on: boolean; done: boolean }) {
   return <Animated.View style={[styles.dot, style]} />;
 }
 
-/** A glass tile: one tappable choice. Selected tiles light up warm white with a check. */
+/**
+ * Frosted glass behind a choice, and the warm light that springs up in it when it's chosen:
+ * a soft amber wash from the top, a thin warm rim and a glow around the tile. No hard white fill.
+ */
+function useLit(on: boolean) {
+  const lit = useSharedValue(on ? 1 : 0);
+  useEffect(() => { lit.set(withSpring(on ? 1 : 0, spring.snappy)); }, [on, lit]);
+  const outer = useAnimatedStyle(() => ({
+    shadowOpacity: 0.4 * lit.get(),
+    transform: [{ scale: 1 + 0.012 * lit.get() }],
+  }));
+  const light = useAnimatedStyle(() => ({ opacity: lit.get() }));
+  return { outer, light };
+}
+
+function GlassFill({ r, light }: { r: number; light: object }) {
+  return (
+    <>
+      <GlassSurface intensity={28} style={[StyleSheet.absoluteFill, { borderRadius: r }]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.litLayer, { borderRadius: r }, light]}>
+        <LinearGradient colors={['rgba(255,201,120,0.26)', 'rgba(255,201,120,0.08)']} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }}
+          style={StyleSheet.absoluteFill} />
+      </Animated.View>
+    </>
+  );
+}
+
+/** A glass tile: one tappable choice. Selected tiles fill with warm light and a check. */
 function Tile({ on, onPress, title, detail, role = 'radio', children, style }: {
   on?: boolean; onPress?: () => void; title: string; detail?: string; role?: 'radio' | 'checkbox' | 'button';
   children?: ReactNode; style?: object;
 }) {
+  const { outer, light } = useLit(!!on);
   return (
     <PressableScale onPress={onPress} haptic={onPress ? 'select' : null} scale={0.97} disabled={!onPress && !children}
       accessibilityRole={role} accessibilityState={role === 'button' ? undefined : { checked: !!on, selected: !!on }}
-      style={[styles.tile, on && styles.tileOn, style]}>
-      {on ? null : <GlassSurface intensity={28} style={[StyleSheet.absoluteFill, styles.tileGlass]} />}
+      style={[styles.tile, style]}>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.glowBox, { borderRadius: radius.lg }, outer]}>
+        <GlassFill r={radius.lg} light={light} />
+      </Animated.View>
       <View style={{ flex: 1 }}>
-        <Text style={[styles.tileTitle, on && { color: colors.onPrimary }]}>{title}</Text>
-        {detail ? <Text style={[styles.tileDetail, on && { color: 'rgba(17,17,17,0.6)' }]}>{detail}</Text> : null}
+        <Text style={styles.tileTitle}>{title}</Text>
+        {detail ? <Text style={styles.tileDetail}>{detail}</Text> : null}
       </View>
-      {children ?? (on ? <SymbolView name="checkmark.circle.fill" size={22} tintColor={colors.onPrimary} /> : (
+      {children ?? (on ? <SymbolView name="checkmark.circle.fill" size={22} tintColor={colors.primaryFill} /> : (
         <View style={styles.tileRing} />
       ))}
+    </PressableScale>
+  );
+}
+
+/** A genre chip: glass, lighting up warm when chosen. */
+function Chip({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) {
+  const { outer, light } = useLit(on);
+  return (
+    <PressableScale onPress={onPress} haptic={null} scale={0.96} style={styles.chip}
+      accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.glowBox, { borderRadius: radius.md }, outer]}>
+        <GlassFill r={radius.md} light={light} />
+      </Animated.View>
+      <Text style={styles.chipText} numberOfLines={1}>{label}</Text>
+      {on ? <SymbolView name="checkmark" size={13} weight="bold" tintColor={colors.primaryFill} /> : null}
     </PressableScale>
   );
 }
@@ -265,13 +317,7 @@ function GenresStep({ settings, update }: StepProps) {
         {GENRES.map((g) => {
           const on = genres.includes(g.name);
           return (
-            <PressableScale key={g.id} onPress={() => toggle(g.name)} haptic={null} scale={0.96}
-              style={[styles.chip, on && styles.tileOn]}
-              accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
-              {on ? null : <GlassSurface intensity={28} style={[StyleSheet.absoluteFill, styles.chipGlass]} />}
-              <Text style={[styles.chipText, on && { color: colors.onPrimary }]} numberOfLines={1}>{g.label}</Text>
-              {on ? <SymbolView name="checkmark" size={13} weight="bold" tintColor={colors.onPrimary} /> : null}
-            </PressableScale>
+            <Chip key={g.id} on={on} label={g.label} onPress={() => toggle(g.name)} />
           );
         })}
       </View>
@@ -353,17 +399,17 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   chip: {
     flexBasis: '47%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: space.lg, height: 54, borderRadius: radius.md, overflow: 'hidden',
+    paddingHorizontal: space.lg, height: 54, borderRadius: radius.md,
   },
-  chipGlass: { borderRadius: radius.md },
   chipText: { ...type.headline, flexShrink: 1 },
   tiles: { gap: 10 },
   tile: {
     flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: 14,
-    minHeight: 64, borderRadius: radius.lg, overflow: 'hidden',
+    minHeight: 64, borderRadius: radius.lg,
   },
-  tileGlass: { borderRadius: radius.lg },
-  tileOn: { backgroundColor: colors.primaryFill },
+  /** Holds the glass and casts the warm glow when lit (not clipped, so the glow shows). */
+  glowBox: { shadowColor: colors.warmLight, shadowRadius: 16, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0 },
+  litLayer: { overflow: 'hidden', borderWidth: 1, borderColor: colors.rim },
   tileTitle: { ...type.headline },
   tileDetail: { ...type.footnote, marginTop: 2 },
   tileRing: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: colors.quaternary },

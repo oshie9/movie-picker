@@ -10,7 +10,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
-  AmbientGlow, Button, colors, easeOut, FocusPull, GlassSurface, haptics, IconButton, imageCache, shadow, space, spring,
+  AmbientGlow, Button, colors, easeOut, FocusPull, GlassSurface, haptics, IconButton, imageCache, radius, shadow, space, spring,
   TiltCard, type, WatchedMark,
 } from '@/design';
 import { getFilm } from '@/lib/api';
@@ -196,8 +196,9 @@ export function Spotlight({ winner }: { winner: Winner }) {
       <View style={{ paddingTop: insets.top + 52, alignItems: 'center' }}>
         {/* The poster. */}
         <Animated.View style={[{ width: posterW, height: posterH }, posterStyle]}>
-          <Animated.View pointerEvents="none" style={[styles.glow, { width: posterW, height: posterH }, glowStyle]} />
-          <TiltCard width={posterW} height={posterH} enabled={ready} onPress={openDetails} accessibilityLabel={`${film.title}, film details`}>
+          {/* The glow tilts with the poster (inside TiltCard): a flat layer behind it showed as a black box on lean. */}
+          <TiltCard width={posterW} height={posterH} enabled={ready} onPress={openDetails} accessibilityLabel={`${film.title}, film details`}
+            behind={<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.glow, glowStyle]} />}>
             <View style={styles.posterFill} />
             <FocusPull source={film.poster} focus={focus} bloom={bloom} />
             <WatchedMark imdbID={imdbID} title={film.title} year={film.year} size={24} />
@@ -322,7 +323,7 @@ function useBackdrop(known: string | null, tmdbId: number | null) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.backgroundDeep },
   backdrop: { opacity: 0.55, transform: [{ scale: 1.15 }] },
-  glow: { position: 'absolute', borderRadius: 12, backgroundColor: colors.backgroundDeep, ...shadow.glow(colors.warmLight, 0.45) },
+  glow: { borderRadius: radius.poster, backgroundColor: colors.backgroundDeep, ...shadow.glow(colors.warmLight, 0.45) },
   posterFill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.surface },
   titleBox: { height: TITLE_H, marginTop: 22, alignItems: 'flex-start', justifyContent: 'center' },
   titleClip: { height: TITLE_H, overflow: 'hidden' },
