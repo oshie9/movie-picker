@@ -6,7 +6,8 @@ import { colors, haptics, PressableScale, radius, size, type } from '@/design';
 /** Off for now (Mathieu, 2026-12-17). Turn on to bring the All tab back. */
 const SHOW_ALL = false;
 
-const ALL_FILTERS = ['All', 'Watched', 'Favourites', 'Watchlist'] as const;
+/** Lists comes from the Lists module and sits before Watchlist, which stays far right. */
+const ALL_FILTERS = ['All', 'Watched', 'Favourites', 'Lists', 'Watchlist'] as const;
 export type Filter = (typeof ALL_FILTERS)[number];
 export const FILTERS: readonly Filter[] = SHOW_ALL ? ALL_FILTERS : ALL_FILTERS.filter((f) => f !== 'All');
 export const DEFAULT_FILTER: Filter = SHOW_ALL ? 'All' : 'Watched';
@@ -18,9 +19,11 @@ type Props = {
   /** Text of the active genre/decade refinement, shown as a removable pill. */
   refinement?: string | null;
   onClearRefinement?: () => void;
+  /** Shows the Lists tab (Lists module switch in Settings). */
+  showLists?: boolean;
 };
 
-export function FilterPills({ value, onChange, inset, refinement, onClearRefinement }: Props) {
+export function FilterPills({ value, onChange, inset, refinement, onClearRefinement, showLists }: Props) {
   return (
     <ScrollView
       horizontal
@@ -28,7 +31,7 @@ export function FilterPills({ value, onChange, inset, refinement, onClearRefinem
       contentContainerStyle={[styles.row, { paddingHorizontal: inset }]}
       style={styles.scroller}
     >
-      {FILTERS.map((f) => {
+      {FILTERS.filter((f) => showLists || f !== 'Lists').map((f) => {
         const active = f === value;
         return (
           <PressableScale

@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { colors, haptics, size, spring, type } from '@/design';
+import { filmFromLog, ListsCollection, openAddToList, useListsEnabled } from '@/modules/lists';
 import { useLog } from '@/lib/store';
 import type { LogEntry } from '@/lib/types';
 
@@ -23,6 +24,7 @@ import { MyMoviesHeader } from './header';
 import { FilmListRow } from './list-row';
 import { PosterCard } from './poster-card';
 import { QuickLog } from './quick-log';
+import { SelectionBar } from './selection-bar';
 import {
   GRID_COLUMNS,
   GRID_SIZES,
@@ -74,7 +76,24 @@ function Grid({ scrollY, topInset, onQuickLog }: GridProps) {
   const { entries } = useLog();
   const insets = useSafeAreaInsets();
   const settings = useMyMoviesSettings();
-  const [filter, setFilter] = useState<Filter>(DEFAULT_FILTER);
+  const [picked, setPicked] = useState<Filter>(DEFAULT_FILTER);
+  const listsOn = useListsEnabled();
+  // Lists switched off in Settings while its tab was open: fall back to the first tab.
+  const filter = !listsOn && picked === 'Lists' ? DEFAULT_FILTER : picked;
+  const showingLists = filter === 'Lists';
+
+  // Hold a poster to start selecting (Lists module): tap more, then Add to List.
+  const [selected, setSelected] = useState<Set<string> | null>(null);
+  const selecting = selected != null;
+  const onHold = useCallback((id: string) => { haptics.commit(); setSelected(new Set([id])); }, []);
+  const onToggle = useCallback((id: string) => {
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }, []);
+  const setFilter = (f: Filter) => { setSelected(null); setPicked(f); };
   const { width } = useWindowDimensions();
   const { gridSize, filterGenre, filterDecade } = settings;
   const columns = GRID_COLUMNS[gridSize];
@@ -179,6 +198,7 @@ function Grid({ scrollY, topInset, onQuickLog }: GridProps) {
           setMyMoviesSetting('filterGenre', null);
           setMyMoviesSetting('filterDecade', null);
         }}
+        showLists={listsOn}
       />
     </View>
   );
@@ -186,7 +206,18 @@ function Grid({ scrollY, topInset, onQuickLog }: GridProps) {
   const list = gridSize === 'list';
   const entering = fadeIn ? FadeIn.duration(220) : undefined;
 
+  if (showingLists) {
+    return <ListsCollection header={header} onScroll={onScroll} contentStyle={{ paddingTop: topInset, paddingBottom: insets.bottom + 80 }} />;
+  }
+
+  const addSelected = () => {
+    const chosen = films.filter((f) => selected?.has(f.imdbID)).map(filmFromLog);
+    setSelected(null);
+    openAddToList(chosen);
+  };
+
   return (
+    <>
     <GestureDetector gesture={pinch}>
       <Animated.View style={[styles.fill, liveStyle]}>
         <Animated.FlatList
@@ -218,13 +249,25 @@ function Grid({ scrollY, topInset, onQuickLog }: GridProps) {
               {list ? (
                 <FilmListRow entry={item} averageRating={averages[item.imdbID]?.r} />
               ) : (
-                <PosterCard entry={item} averageRating={averages[item.imdbID]?.r} settings={settings} width={cell} />
+                <PosterCard
+                  entry={item}
+                  averageRating={averages[item.imdbID]?.r}
+                  settings={settings}
+                  width={cell}
+                  selecting={selecting}
+                  selected={selected?.has(item.imdbID) ?? false}
+                  onToggle={onToggle}
+                  onHold={listsOn ? onHold : undefined}
+                />
               )}
             </Animated.View>
           )}
+          extraData={selected}
         />
       </Animated.View>
     </GestureDetector>
+    {selecting ? <SelectionBar count={selected.size} onCancel={() => setSelected(null)} onAdd={addSelected} /> : null}
+    </>
   );
 }
 

@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { colors } from '@/constants/theme';
 import { AccountProvider } from '@/lib/account';
 import { LogProvider } from '@/lib/store';
+import { AddToListHost } from '@/modules/lists';
 import { CloudBackup } from '@/modules/sync';
 
 SplashScreen.preventAutoHideAsync();
@@ -54,9 +55,11 @@ export default function RootLayout() {
           <Stack.Screen name="friend/[id]" options={pageHeader} />
           <Stack.Screen name="person/[id]" options={{ headerTransparent: true, headerTitle: '', headerTintColor: colors.text, headerBackButtonDisplayMode: 'minimal', scrollEdgeEffects: { top: 'hidden' } }} />
           <Stack.Screen name="room/[id]" options={pageHeader} />
+          <Stack.Screen name="list/[id]" options={{ headerTransparent: true, headerTitle: '', headerTintColor: colors.text, headerBackButtonDisplayMode: 'minimal', scrollEdgeEffects: { top: 'hidden' } }} />
           <Stack.Screen name="profile" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen name="review/[id]" options={{ presentation: 'fullScreenModal', headerShown: false }} />
         </Stack>
+        <AddToListHost />
         </AccountProvider>
       </LogProvider>
     </ThemeProvider>
