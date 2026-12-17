@@ -5,6 +5,7 @@ import { starString } from '@/lib/store';
 import type { LogEntry } from '@/lib/types';
 
 import { Poster } from './poster';
+import { usePosterMenu } from './poster-menu';
 import { RowPartyButton } from './row-party-button';
 import type { FeedRow } from './use-home-feed';
 
@@ -12,6 +13,7 @@ const POSTER_WIDTH = 124;
 
 /** A horizontal row of recommended films with a "See All" link. */
 export function FeedShelf({ row, seeAll = true, onParty }: { row: FeedRow; seeAll?: boolean; onParty?: (row: FeedRow) => void }) {
+  const menu = usePosterMenu();
   if (!row.films.length) return null;
   return (
     <View style={styles.shelf}>
@@ -21,7 +23,8 @@ export function FeedShelf({ row, seeAll = true, onParty }: { row: FeedRow; seeAl
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {row.films.map((f) => (
           <Poster key={f.tmdbId} tmdbId={f.tmdbId} title={f.title} poster={f.poster} width={POSTER_WIDTH}
-            caption={row.caption === 'because' && f.because ? `Like ${f.because.title}` : f.year} />
+            caption={f.outside ? 'Something different' : row.caption === 'because' && f.because ? `Like ${f.because.title}` : f.year}
+              onLongPress={menu ? () => menu.open(f) : undefined} />
         ))}
       </ScrollView>
     </View>

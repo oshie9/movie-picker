@@ -18,10 +18,12 @@ type Props = {
   imdbID?: string;
   /** Recommended films only have a TMDB id; we look up the IMDb id on tap. */
   tmdbId?: number;
+  /** Hold to open the poster menu. */
+  onLongPress?: () => void;
 };
 
 /** A 2:3 poster that opens the film page. */
-export function Poster({ title, poster, width, caption, captionColor, imdbID, tmdbId }: Props) {
+export function Poster({ title, poster, width, caption, captionColor, imdbID, tmdbId, onLongPress }: Props) {
   const router = useRouter();
   const [opening, setOpening] = useState(false);
 
@@ -37,7 +39,7 @@ export function Poster({ title, poster, width, caption, captionColor, imdbID, tm
   };
 
   return (
-    <PressableScale onPress={open} style={{ width }} accessibilityRole="button" accessibilityLabel={title}>
+    <PressableScale onPress={open} onLongPress={onLongPress} delayLongPress={350} style={{ width }} accessibilityRole="button" accessibilityLabel={title}>
       <View style={styles.poster}>
         {poster ? (
           <Image source={poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />

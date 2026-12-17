@@ -3,14 +3,20 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLog } from '@/lib/store';
 import type { LogEntry } from '@/lib/types';
 
+import { eveningKey, readSeen, readTonight, saveTonight, seenPenalty, useHidden } from './memory';
 import { matchesMood, type Mood } from './moods';
 import { becauseRowSeeds, filmKey, pickSeeds, rankRecommendations, tasteWeight, type Recommendation } from './recommend';
 import {
   directedBy, directorsOf, GENRE_IDS, hasTmdbKey, hiddenGems, newReleases, relatedTo, tmdbIdFor, trendingFilms,
   type Person, type TmdbFilm,
 } from './tmdb';
+import { hash, rng, weightedShuffle } from './shuffle';
 
-export type FeedFilm = TmdbFilm & { because?: LogEntry };
+export type FeedFilm = TmdbFilm & {
+  because?: LogEntry;
+  /** One of the 1-in-8 picks from outside your usual taste. */
+  outside?: boolean;
+};
 
 export type FeedRow = {
   id: string;
@@ -28,6 +34,8 @@ export type HomeFeed = {
   hero: { film: FeedFilm; reason: string } | null;
   /** Rows in display order. `watchlist` marks where Your Watchlist goes. */
   rows: (FeedRow | 'watchlist')[];
+  /** Every recommended film on screen, to remember as seen. */
+  shownIds: number[];
 };
 
 /** Rows shown on Home, kept so the See All page can show the full list without refetching. */
@@ -38,15 +46,17 @@ const ROW_LENGTH = 20;
 /** A row needs at least this many films to be worth showing. */
 const MIN_ROW = 4;
 
-/** Picks one of the top 3, changing once a day, so the pick stays fresh but steady through the evening. */
-function dailyPick<T>(list: T[]): T | null {
+/** Picks one of the top 3, changing each evening, so the pick stays fresh but steady all night. */
+function eveningPick<T>(list: T[]): T | null {
   if (!list.length) return null;
-  const day = Math.floor(Date.now() / (24 * 60 * 60 * 1000));
-  return list[day % Math.min(3, list.length)];
+  return list[hash(eveningKey()) % Math.min(3, list.length)];
 }
 
-/** Your 3 favourite genres, weighted by your ratings. Used for Hidden Gems. */
-function topGenres(entries: LogEntry[]): number[] {
+/** Every 8th film in a taste row comes from outside your usual genres. */
+const OUTSIDE_EVERY = 8;
+
+/** Your 3 favourite genres (TMDB names), weighted by your ratings. */
+function topGenres(entries: LogEntry[]): string[] {
   const score = new Map<string, number>();
   for (const e of entries) {
     if (e.status !== 'watched') continue;
@@ -57,7 +67,7 @@ function topGenres(entries: LogEntry[]): number[] {
       if (GENRE_IDS[name]) score.set(name, (score.get(name) ?? 0) + w);
     }
   }
-  return [...score.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name]) => GENRE_IDS[name]);
+  return [...score.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name]) => name);
 }
 
 type Fetched = {
@@ -67,11 +77,20 @@ type Fetched = {
   director: { person: Person; films: TmdbFilm[] } | null;
 };
 
-export function useHomeFeed(mood: Mood | null): HomeFeed {
+/**
+ * Builds Discover. `seed` changes on every open and pull to refresh: rows are drawn from a big pool in a
+ * weighted random order, so the best matches still lead but you see a new mix each time.
+ */
+export function useHomeFeed(mood: Mood | null, seed: number): HomeFeed {
   const { entries } = useLog();
   const seeds = useMemo(() => pickSeeds(entries), [entries]);
   const seedKey = seeds.map((s) => s.entry.imdbID).join(',');
-  const genreKey = useMemo(() => topGenres(entries).join('-'), [entries]);
+  const tasteGenres = useMemo(() => topGenres(entries), [entries]);
+  const genreKey = tasteGenres.map((g) => GENRE_IDS[g]).join('-');
+  const hiddenList = useHidden();
+  // What you've seen recently, read once per open so the rows don't reshuffle under you.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const seen = useMemo(() => readSeen(), [seed]);
 
   const [fetched, setFetched] = useState<Fetched | null>(null);
   const [trending, setTrending] = useState<TmdbFilm[] | null>(null);
@@ -125,44 +144,74 @@ export function useHomeFeed(mood: Mood | null): HomeFeed {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seedKey]);
 
-  return useMemo<HomeFeed>(() => {
+  const feed = useMemo<HomeFeed>(() => {
     const ready = fetched?.key === seedKey;
+    const now = seed; // the time this set was opened
+    const hidden = new Set(hiddenList);
     const watchedKeys = new Set(entries.filter((e) => e.status === 'watched').map((e) => filmKey(e.title, e.year)));
     const allKeys = new Set(entries.map((e) => filmKey(e.title, e.year)));
     const seedTmdbIds = fetched?.seedTmdbIds ?? new Set<number>();
-    const fits = (f: TmdbFilm) => matchesMood(f.genres, mood);
+    const fits = (f: TmdbFilm) => !hidden.has(f.tmdbId) && matchesMood(f.genres, mood);
     const fresh = (f: TmdbFilm) => fits(f) && !allKeys.has(filmKey(f.title, f.year)) && !seedTmdbIds.has(f.tmdbId);
 
     const ranked: Recommendation[] = ready
       ? rankRecommendations(seeds, fetched.related, { tmdbIds: seedTmdbIds, keys: watchedKeys }).filter(fits)
       : [];
 
+    // For You Tonight: fixed for the evening. Only a mood or "Not for Me" can swap it.
+    const stored = readTonight();
+    let pick: FeedFilm | null = null;
+    let reason = '';
+    if (stored && stored.evening === eveningKey() && fits(stored.film) && !watchedKeys.has(filmKey(stored.film.title, stored.film.year))) {
+      pick = stored.film;
+      reason = stored.reason;
+    } else {
+      pick = eveningPick<FeedFilm>(ranked.length ? ranked : (trending ?? []).filter((f) => fits(f) && !watchedKeys.has(filmKey(f.title, f.year))));
+      const because = pick?.because;
+      reason = because ? `Because you ${(because.rating ?? 0) >= 4.5 || because.favorite ? 'loved' : 'liked'} ${because.title}` : 'Trending this week';
+    }
+
+    // Films from outside your taste: well-rated, sharing none of your favourite genres.
+    const taste = new Set(tasteGenres);
+    const outsidePool = weightedShuffle(
+      [...(trending ?? []), ...releases, ...(gems?.films ?? [])].filter((f) => fresh(f) && f.voteAverage >= 6.8 && !f.genres.some((g) => taste.has(g))),
+      () => 1, rng(seed ^ 0x5eed),
+    );
+    let outsideAt = 0;
+
     const rows: (FeedRow | 'watchlist')[] = [];
-    const used = new Set<number>();
-    const add = (row: Omit<FeedRow, 'films'>, films: FeedFilm[], dedupe = false) => {
-      const list = (dedupe ? films.filter((f) => !used.has(f.tmdbId)) : films).slice(0, ROW_LENGTH);
+    const used = new Set<number>(pick ? [pick.tmdbId] : []);
+    const add = (row: Omit<FeedRow, 'films'>, films: FeedFilm[], opts: { dedupe?: boolean; mix?: boolean } = {}) => {
+      // Best matches weigh most, recently shown films a quarter as much; a new seed gives a new order.
+      const pool = films.filter((f) => !used.has(f.tmdbId) || !opts.dedupe);
+      const order = weightedShuffle(pool, (f, i) => seenPenalty(seen, f.tmdbId, now) * Math.exp(-i / 12), rng(seed ^ hash(row.id)));
+      const list: FeedFilm[] = [];
+      const inRow = new Set<number>();
+      for (const f of order) {
+        if (list.length >= ROW_LENGTH) break;
+        if (opts.mix && list.length % OUTSIDE_EVERY === OUTSIDE_EVERY - 1) {
+          while (outsideAt < outsidePool.length) {
+            const o = outsidePool[outsideAt++];
+            if (!used.has(o.tmdbId) && !inRow.has(o.tmdbId)) { list.push({ ...o, outside: true }); inRow.add(o.tmdbId); break; }
+          }
+        }
+        if (inRow.has(f.tmdbId) || list.length >= ROW_LENGTH) continue;
+        list.push(f);
+        inRow.add(f.tmdbId);
+      }
       if (list.length < MIN_ROW) return;
-      if (dedupe) list.forEach((f) => used.add(f.tmdbId));
+      if (opts.dedupe) list.forEach((f) => used.add(f.tmdbId));
       const full = { ...row, films: list };
       rowsById.set(full.id, full);
       rows.push(full);
     };
 
-    // For You Tonight comes from your top picks; it may be on your watchlist, but never something you've watched.
-    const pick = dailyPick<FeedFilm>(ranked.length ? ranked : (trending ?? []).filter((f) => fits(f) && !watchedKeys.has(filmKey(f.title, f.year))));
-    const because = pick?.because;
-    const reason = because
-      ? `Because you ${(because.rating ?? 0) >= 4.5 || because.favorite ? 'loved' : 'liked'} ${because.title}`
-      : 'Trending this week';
-    if (pick) used.add(pick.tmdbId);
-
-    const topPicks = ranked.filter(fresh);
-    add({ id: 'top-picks', title: 'Top Picks for You', caption: 'because' }, topPicks, true);
+    add({ id: 'top-picks', title: 'Top Picks for You', caption: 'because' }, ranked.filter(fresh), { dedupe: true, mix: true });
 
     const becauseSeeds = ready ? becauseRowSeeds(seeds) : [];
     const becauseRow = (entry: LogEntry) =>
       add({ id: `because-${entry.imdbID}`, eyebrow: 'BECAUSE YOU WATCHED', title: entry.title, caption: 'year' },
-        (fetched?.related.get(entry.imdbID) ?? []).filter(fresh));
+        (fetched?.related.get(entry.imdbID) ?? []).filter(fresh), { mix: true });
     if (becauseSeeds[0]) becauseRow(becauseSeeds[0]);
 
     rows.push('watchlist');
@@ -186,6 +235,19 @@ export function useHomeFeed(mood: Mood | null): HomeFeed {
       loading: hasTmdbKey() && (seedKey ? !ready : trending === null),
       hero: pick ? { film: pick, reason } : null,
       rows,
+      shownIds: rows.flatMap((r) => (r === 'watchlist' ? [] : r.films.slice(0, 8).map((f) => f.tmdbId))),
     };
-  }, [entries, seeds, seedKey, fetched, trending, releases, gems, genreKey, mood]);
+  }, [entries, seeds, seedKey, fetched, trending, releases, gems, genreKey, tasteGenres, mood, hiddenList, seen, seed]);
+
+  // Remember tonight's pick once it is a real recommendation (not while a mood filters it).
+  const heroId = feed.hero?.film.tmdbId;
+  useEffect(() => {
+    if (!feed.hero || mood || feed.loading) return;
+    const stored = readTonight();
+    if (stored?.evening === eveningKey() && stored.film.tmdbId === heroId) return;
+    saveTonight(feed.hero.film, feed.hero.reason);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heroId, mood, feed.loading]);
+
+  return feed;
 }

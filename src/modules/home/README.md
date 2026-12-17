@@ -15,6 +15,17 @@ Owns the **Home** tab, Apple TV style:
 - **Friends' Activity**: a coming-soon card at the bottom.
 - `MoreLikeThis`, a related-films row shown at the bottom of each film page.
 
+## Fresh every open
+
+- Each open and each pull to refresh uses a new random seed. Rows draw from a big pool (two pages of
+  TMDB lists, 15 seed films) in weighted random order: weight = e^(-rank/12), so the best matches
+  usually lead but the mix changes. Films shown in the last 3 days weigh a quarter (`memory.ts`).
+- 1 in 8 films in taste rows (Top Picks, Because you watched) comes from outside your top 3 genres,
+  captioned "Something different".
+- For You Tonight is saved per evening (5 am to 5 am) and only changes with a mood, Not for Me, or watching it.
+- Hold a poster (`poster-menu.tsx`): Add to Watchlist, Mark as Watched, Rate, Add to Party Deck, Not for Me
+  (hidden forever, `home:hidden:v1`). The Party Deck shows as a row with a Party button.
+
 ## Smart rows
 
 - Hidden Gems: your top picks that few people have rated (under 3,000 votes, 7+), then TMDB discover

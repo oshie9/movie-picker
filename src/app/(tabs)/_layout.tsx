@@ -12,11 +12,11 @@ export default function TabsLayout() {
   return (
     <NativeTabs tintColor={colors.accent} backgroundColor={colors.background}>
       <NativeTabs.Trigger name="index" disableAutomaticContentInsets>
-        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Discover</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="library" disableAutomaticContentInsets>
-        <NativeTabs.Trigger.Label>My Movies</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Movies</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'film.stack', selected: 'film.stack.fill' }} />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="party" disableAutomaticContentInsets>
