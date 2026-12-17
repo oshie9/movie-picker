@@ -8,13 +8,17 @@ import { dirLabels, SORT_OPTIONS, type SortDir, type SortKey } from './sort';
 
 /**
  * Round sort button that opens a native iOS menu, like the sort menus in Photos and Files:
- * a checked list of sort keys, then the direction. The choice is remembered on the device.
+ * a checked list of sort keys, the direction, then Genre and Decade filters. Remembered on the device.
  */
-export function SortMenu() {
-  const { sortKey, sortDir } = useMyMoviesSettings();
+type Props = { genres: string[]; decades: number[] };
+
+const ANY = 'any';
+
+export function SortMenu({ genres, decades }: Props) {
+  const { sortKey, sortDir, filterGenre, filterDecade } = useMyMoviesSettings();
   const dirs = dirLabels(sortKey);
   const order: SortDir[] = sortKey === 'title' ? ['asc', 'desc'] : ['desc', 'asc'];
-  const active = sortKey !== 'recent' || sortDir !== 'desc';
+  const active = sortKey !== 'recent' || sortDir !== 'desc' || filterGenre != null || filterDecade != null;
 
   const chooseKey = (key: SortKey) => {
     haptics.select();
@@ -61,6 +65,36 @@ export function SortMenu() {
             <Text key={d} modifiers={[tag(d)]}>{dirs[d]}</Text>
           ))}
         </Picker>
+        <Menu label={filterGenre ?? 'Genre'} systemImage="theatermasks">
+          <Picker<string>
+            label="Genre"
+            selection={filterGenre ?? ANY}
+            onSelectionChange={(g) => {
+              haptics.select();
+              setMyMoviesSetting('filterGenre', g === ANY ? null : g);
+            }}
+            modifiers={[pickerStyle('inline')]}
+          >
+            {[ANY, ...genres].map((g) => (
+              <Text key={g} modifiers={[tag(g)]}>{g === ANY ? 'Any Genre' : g}</Text>
+            ))}
+          </Picker>
+        </Menu>
+        <Menu label={filterDecade != null ? `${filterDecade}s` : 'Decade'} systemImage="calendar">
+          <Picker<string>
+            label="Decade"
+            selection={filterDecade != null ? String(filterDecade) : ANY}
+            onSelectionChange={(d) => {
+              haptics.select();
+              setMyMoviesSetting('filterDecade', d === ANY ? null : Number(d));
+            }}
+            modifiers={[pickerStyle('inline')]}
+          >
+            {[ANY, ...decades.map(String)].map((d) => (
+              <Text key={d} modifiers={[tag(d)]}>{d === ANY ? 'Any Decade' : `${d}s`}</Text>
+            ))}
+          </Picker>
+        </Menu>
       </Menu>
     </Host>
   );
