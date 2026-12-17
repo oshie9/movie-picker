@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { colors } from '@/constants/theme';
+import { AchievementsSettingsSection } from '@/modules/achievements';
 import { FilmPageSettingsSection } from '@/modules/film-core';
 import { MyMoviesSettingsSection } from '@/modules/my-movies';
 import { SyncSettingsSection } from '@/modules/sync';
@@ -24,6 +25,7 @@ export default function Settings() {
       <ScrollView style={styles.screen} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
         <MyMoviesSettingsSection />
         <FilmPageSettingsSection />
+        <AchievementsSettingsSection />
         <SyncSettingsSection />
       </ScrollView>
     </>
