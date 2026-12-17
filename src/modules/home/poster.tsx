@@ -1,10 +1,10 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts, radius } from '@/constants/theme';
-import { PressableScale, TILE_PRESS_SCALE, type } from '@/design';
+import { imageCache, PressableScale, TILE_PRESS_SCALE, type } from '@/design';
 
 import { imdbIdFor } from './tmdb';
 
@@ -22,8 +22,8 @@ type Props = {
   onLongPress?: () => void;
 };
 
-/** A 2:3 poster that opens the film page. */
-export function Poster({ title, poster, width, caption, captionColor, imdbID, tmdbId, onLongPress }: Props) {
+/** A 2:3 poster that opens the film page. Memoised so long rows don't re-render every poster. */
+export const Poster = memo(function Poster({ title, poster, width, caption, captionColor, imdbID, tmdbId, onLongPress }: Props) {
   const router = useRouter();
   const [opening, setOpening] = useState(false);
 
@@ -42,7 +42,7 @@ export function Poster({ title, poster, width, caption, captionColor, imdbID, tm
     <PressableScale onPress={open} onLongPress={onLongPress} delayLongPress={350} scale={TILE_PRESS_SCALE} style={{ width }} accessibilityRole="button" accessibilityLabel={title}>
       <View style={styles.poster}>
         {poster ? (
-          <Image source={poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+          <Image source={poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} cachePolicy={imageCache} recyclingKey={poster} />
         ) : (
           <Text style={styles.fallback} numberOfLines={3}>{title}</Text>
         )}
@@ -55,7 +55,7 @@ export function Poster({ title, poster, width, caption, captionColor, imdbID, tm
       ) : null}
     </PressableScale>
   );
-}
+});
 
 const styles = StyleSheet.create({
   poster: {

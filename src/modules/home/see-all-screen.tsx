@@ -1,11 +1,13 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { colors, space } from '@/constants/theme';
+import { colors, SkeletonPoster, space } from '@/design';
 
+import { doorById, doorFilms } from './catalog';
 import { Poster } from './poster';
 import { PosterMenuProvider, usePosterMenu } from './poster-menu';
-import { getFeedRow } from './use-home-feed';
+import { getFeedRow, rowName, type FeedFilm, type FeedRow } from './use-home-feed';
 
 const COLUMNS = 3;
 
@@ -18,9 +20,11 @@ function RowGrid() {
   const menu = usePosterMenu();
   const { row: rowId } = useLocalSearchParams<{ row: string }>();
   const { width } = useWindowDimensions();
-  const row = getFeedRow(rowId);
+  const door = rowId?.startsWith('door:') ? doorById(rowId.slice(5)) : undefined;
+  const doorRow = useDoorRow(door?.id);
+  const row = door ? doorRow : getFeedRow(rowId);
   const tile = (width - space.xl * 2 - space.md * (COLUMNS - 1)) / COLUMNS;
-  const title = row ? (row.eyebrow ? `Because you watched ${row.title}` : row.title) : '';
+  const title = door ? (door.id.startsWith('decade') ? `Best of the ${door.title}` : `${door.title} ${door.subtitle}`) : row ? rowName(row) : '';
 
   return (
     <>
@@ -48,6 +52,10 @@ function RowGrid() {
               onLongPress={menu ? () => menu.open(item) : undefined} />
           )}
         />
+      ) : door ? (
+        <View style={[styles.screen, styles.content, styles.grid]}>
+          {Array.from({ length: 9 }, (_, i) => <SkeletonPoster key={i} width={tile} />)}
+        </View>
       ) : (
         <View style={[styles.screen, styles.center]}>
           <Text style={styles.muted}>This list has expired. Go back to Home to refresh it.</Text>
@@ -57,9 +65,25 @@ function RowGrid() {
   );
 }
 
+/** Loads a decade or country door: its best-loved films, cached on device. */
+function useDoorRow(id?: string): FeedRow | undefined {
+  const [row, setRow] = useState<FeedRow>();
+  useEffect(() => {
+    const door = id ? doorById(id) : undefined;
+    if (!door) return;
+    let live = true;
+    doorFilms(door, [1, 2, 3]).then((films: FeedFilm[]) => {
+      if (live) setRow({ id: `door:${door.id}`, title: door.title, films, caption: 'year' });
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [id]);
+  return row?.id === `door:${id}` ? row : undefined;
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: space.xl, gap: space.lg },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   center: { alignItems: 'center', justifyContent: 'center', padding: space.xl },
   muted: { color: colors.textSecondary, fontSize: 15, textAlign: 'center' },
 });
