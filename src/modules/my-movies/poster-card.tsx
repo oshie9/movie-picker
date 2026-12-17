@@ -20,8 +20,16 @@ type Props = {
 const FADE = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.88)'] as const;
 const FADE_STOPS = [0, 0.45, 1] as const;
 
+/** TMDB serves several sizes; ask for one close to what's drawn so scrolling decodes less. */
+export function sized(url: string | null, width: number) {
+  if (!url) return url;
+  const w = width <= 70 ? 'w185' : width <= 140 ? 'w342' : 'w500';
+  return url.replace(/\/w\d+\//, `/${w}/`);
+}
+
 export const PosterCard = memo(function PosterCard({ entry, averageRating, settings, width }: Props) {
-  const info = hasVisibleInfo(settings);
+  // Text gets cramped on the smallest grid, so that size is always poster-only.
+  const info = hasVisibleInfo(settings) && width >= 100;
   const year = settings.showYear && entry.year ? entry.year : null;
   const avg = settings.showAverageRating && averageRating ? averageRating : null;
   const yours = settings.showYourRating ? starString(entry.rating) : '';
@@ -38,7 +46,15 @@ export const PosterCard = memo(function PosterCard({ entry, averageRating, setti
       accessibilityLabel={label(entry, averageRating)}
     >
       {entry.poster ? (
-        <Image source={entry.poster} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" transition={200} recyclingKey={entry.imdbID} />
+        <Image
+          source={sized(entry.poster, width)}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          contentPosition="top"
+          transition={150}
+          cachePolicy="memory-disk"
+          recyclingKey={entry.imdbID}
+        />
       ) : (
         <Text style={styles.fallback} numberOfLines={4}>{entry.title}</Text>
       )}

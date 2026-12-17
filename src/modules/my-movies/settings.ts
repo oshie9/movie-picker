@@ -18,7 +18,17 @@ export type MyMoviesSettings = {
   /** Grid order, picked from the sort button. */
   sortKey: SortKey;
   sortDir: SortDir;
+  /** Grid size, changed by pinching the grid. */
+  gridSize: GridSize;
+  /** Narrow the list from the filter menu. null = any. */
+  filterGenre: string | null;
+  filterDecade: number | null;
 };
+
+/** Pinch out to go up this list (bigger), pinch in to go down. */
+export const GRID_SIZES = ['list', 'large', 'regular', 'compact'] as const;
+export type GridSize = (typeof GRID_SIZES)[number];
+export const GRID_COLUMNS: Record<GridSize, number> = { list: 1, large: 2, regular: 3, compact: 4 };
 
 export const DEFAULT_SETTINGS: MyMoviesSettings = {
   showInfo: true,
@@ -29,6 +39,9 @@ export const DEFAULT_SETTINGS: MyMoviesSettings = {
   showFade: true,
   sortKey: 'recent',
   sortDir: 'desc',
+  gridSize: 'regular',
+  filterGenre: null,
+  filterDecade: null,
 };
 
 const KEY = 'my-movies:settings:v1';

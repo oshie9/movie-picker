@@ -15,3 +15,10 @@ sort menu, poster info settings) and the **Search** tab screen used to find and 
 - The title scrolls with the grid; `backdrop.tsx` is a blurred glow from your latest film that stretches when you pull down.
 
 Change files here freely. Do not edit other pages from this module.
+
+## Movies page (PR from 2026-12-17)
+- Tabs: Watched, Favourites, Watchlist. Watchlist is its own list (never in the other tabs). `SHOW_ALL` in `filter-pills.tsx` brings All back.
+- Filter menu (`sort-menu.tsx`): sort keys and order, plus Genre and Decade from your own log. An active refinement shows as an amber pill you tap to clear.
+- Pinch the grid (`screen.tsx`): list, large (2), regular (3), compact (4). Each step gives a select haptic and a quick fade; the size is saved.
+- Quick log (`quick-log.tsx`): the + button opens an iOS page sheet to search, rate (the film page's RatingCard), mark watched or add to the watchlist.
+- Scrolling: TMDB image sizes matched to the cell (`sized`), memory+disk image cache, tuned FlatList windowing.

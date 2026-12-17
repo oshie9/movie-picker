@@ -2,12 +2,14 @@ import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, PressableScale, size, type } from '@/design';
+import { colors, IconButton, PressableScale, size, type } from '@/design';
 import { useAccount } from '@/lib/account';
 
 import { SortMenu } from './sort-menu';
 
-export function MyMoviesHeader() {
+type Props = { genres: string[]; decades: number[]; onQuickLog: () => void };
+
+export function MyMoviesHeader({ genres, decades, onQuickLog }: Props) {
   const { profile } = useAccount();
   const initial = profile?.name.trim().charAt(0).toUpperCase();
 
@@ -16,7 +18,8 @@ export function MyMoviesHeader() {
       <Text style={styles.title} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit>
         Movies
       </Text>
-      <SortMenu />
+      <IconButton icon="plus" onPress={onQuickLog} accessibilityLabel="Log a film" haptic="tap" size={AVATAR} />
+      <SortMenu genres={genres} decades={decades} />
       <PressableScale
         onPress={() => router.push('/settings')}
         style={styles.avatar}
