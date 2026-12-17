@@ -1,6 +1,6 @@
 import type { LogEntry } from '@/lib/types';
 
-import { discoverFilms, keywordIds, relatedTo, tmdbIdFor, type TmdbFilm } from './tmdb';
+import { discoverFilms, GENRE_NAMES, keywordIds, relatedTo, tmdbIdFor, type TmdbFilm } from './tmdb';
 
 /**
  * Everything Discover can show beyond your core rows. On each open (and each pull to refresh)
@@ -39,7 +39,11 @@ export const THEMES: Theme[] = [
   { id: 'docs', title: 'Documentaries That Stay With You', genres: [99], extra: { 'vote_average.gte': '7.5' } },
 ];
 
-export type Door = { id: string; title: string; subtitle: string; params: Record<string, string> };
+export type Door = {
+  id: string; title: string; subtitle: string; params: Record<string, string>;
+  /** Page title for See All, when it isn't "Best of the <title>" or "<title> <subtitle>". */
+  heading?: string;
+};
 
 const decade = (from: number): Door => ({
   id: `decade-${from}`,
@@ -67,7 +71,19 @@ export const COUNTRIES: Door[] = [
   country('hk', 'Hong Kong', 'HK'),
   country('br', 'Brazil', 'BR', 'pt'),
 ];
-export const doorById = (id: string) => [...DECADES, ...COUNTRIES].find((d) => d.id === id);
+/** Every decade from the 1920s to the 2020s, with full names ("1970s"), for Explore by Decade. */
+export const ALL_DECADES: Door[] = Array.from({ length: 11 }, (_, i) => 1920 + i * 10).map((from) => ({ ...decade(from), title: `${from}s` }));
+
+/** Genre pages for Browse Genres (`door:genre-<id>`). Highest-voted well-loved films first. */
+export const genreDoor = (id: number, name: string): Door => ({
+  id: `genre-${id}`, title: name, subtitle: 'Films', heading: name, params: { with_genres: String(id) },
+});
+const genreDoorFor = (id: string) => {
+  const m = /^genre-(\d+)$/.exec(id);
+  return m && GENRE_NAMES[Number(m[1])] ? genreDoor(Number(m[1]), GENRE_NAMES[Number(m[1])]) : undefined;
+};
+
+export const doorById = (id: string) => [...ALL_DECADES, ...DECADES, ...COUNTRIES].find((d) => d.id === id) ?? genreDoorFor(id);
 
 /** A door's films: well-loved, most-voted first, with a big enough pool to shuffle. */
 export function doorFilms(door: Door, pages = [1, 2]) {

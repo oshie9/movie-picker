@@ -1,29 +1,27 @@
-import { useEffect, useRef, useState } from 'react';
-import { RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { useAnimatedRef, useScrollOffset } from 'react-native-reanimated';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { RefreshControl, StyleSheet, View } from 'react-native';
+import Animated, { FadeInUp, useAnimatedRef, useScrollOffset } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppWordmark, colors, haptics, size, Skeleton, SkeletonText, space } from '@/design';
-import { useLog } from '@/lib/store';
+import { colors, haptics } from '@/design';
 
-import { Doors } from './doors';
-import { Welcome, type HeroFilm } from './hero';
-import { clearDeck, markSeen, useDeck } from './memory';
-import { GlassMoods } from './glass-moods';
-import { matchesMood, type Mood } from './moods';
-import { fromFeed, fromLog, launchParty, type PartyFilm } from './party-launch';
+import { markSeen } from './memory';
+import type { Mood } from './moods';
 import { PosterMenuProvider } from './poster-menu';
-import { FeedShelf, LogShelf } from './shelf';
-import { SeedsCard } from './seeds-card';
-import { SpotlightSection } from './spotlight';
-import { SurpriseButton } from './surprise';
-import { TONIGHT_SHARE, TonightHero } from './tonight-hero';
-import { rowName, useHomeFeed } from './use-home-feed';
+import { SectionBoundary } from './sections/boundary';
+import { DiscoverContext, type DiscoverState } from './sections/context';
+import { DISCOVER_SECTIONS, isSectionOn } from './sections/registry';
+import { useSectionSwitches } from './sections/store';
+import { useHomeFeed } from './use-home-feed';
+
+/** Sections arrive one after another on a soft spring, the way Apple's pages settle in. */
+const entrance = (i: number) => FadeInUp.springify().damping(22).stiffness(170).mass(0.9).delay(70 + i * 65);
 
 /**
- * The Discover tab: the SeenIt wordmark over tonight's pick (a full-bleed hero), a slim glass mood
- * row that filters everything, the Taste Seeds entry, then smart rows, each with a one-tap Party
- * button. The old For You Tonight banner (hero.tsx `Hero`, mood-chips.tsx) is kept but unused.
+ * The Discover tab, built from independent sections (sections/registry.ts): SeenIt header, Pick of
+ * the Day, Made for You, Curated Lists, Explore by Decade, Browse Genres, More to Explore. Each one
+ * can be switched off in Settings > Discover, and each sits in its own error boundary.
+ * The old full-bleed Tonight hero (tonight-hero.tsx), banner (hero.tsx) and Surprise Me are kept but unused.
  */
 export function HomeScreen() {
   return <PosterMenuProvider><Discover /></PosterMenuProvider>;
@@ -31,13 +29,13 @@ export function HomeScreen() {
 
 function Discover() {
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
-  const { entries } = useLog();
+  const switches = useSectionSwitches();
+  const sections = useMemo(() => DISCOVER_SECTIONS.filter((s) => isSectionOn(s, switches)), [switches]);
+  const enabled = useMemo(() => new Set(sections.map((s) => s.id)), [sections]);
   const [mood, setMood] = useState<Mood | null>(null);
-  // A new seed on every open and pull to refresh gives a fresh mix of rows.
+  // A new seed on every open and pull to refresh gives a fresh mix of rows and curated lists.
   const [seed, setSeed] = useState(() => Date.now());
-  const feed = useHomeFeed(mood, seed);
-  const deck = useDeck();
+  const feed = useHomeFeed(enabled.has('moods') ? mood : null, seed);
 
   // Remember what this open showed, once rows have loaded, so the next open leans to new films.
   const marked = useRef<number | null>(null);
@@ -50,69 +48,27 @@ function Discover() {
   const refresh = () => { haptics.select(); setSeed(Date.now()); };
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const scrollY = useScrollOffset(scrollRef);
-  const fits = (e: { genres: string[] }) => matchesMood(e.genres, mood);
-  const watched = entries.filter((e) => e.status === 'watched' && fits(e));
-  const watchlist = entries.filter((e) => e.status === 'watchlist' && fits(e));
+  const ctx = useMemo<DiscoverState>(() => ({ feed, seed, scrollY, mood, setMood, enabled }), [feed, seed, scrollY, mood, enabled]);
 
-  const party = (title: string, films: PartyFilm[]) => launchParty(title, films);
-
-  // Without recommendations (no TMDB key or still loading), fall back to a film from your own log.
-  const fallback = watchlist[0] ?? watched[0];
-  const hero: { film: HeroFilm; reason?: string } | null = feed.hero
-    ? { film: feed.hero.film, reason: feed.hero.reason }
-    : !feed.loading && fallback
-      ? { film: fallback, reason: fallback.status === 'watchlist' ? 'Top of your watchlist' : 'Last logged' }
-      : null;
   return (
-    <Animated.ScrollView ref={scrollRef} style={styles.screen} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}
-      contentInsetAdjustmentBehavior="never" scrollEventThrottle={16}
-      refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} tintColor={colors.text} progressViewOffset={insets.top} />}>
-      {hero ? (
-        <TonightHero film={hero.film} scrollY={scrollY} />
-      ) : feed.loading ? (
-        <View style={{ height: Math.round(height * TONIGHT_SHARE) + 40 }}>
-          <Skeleton height={Math.round(height * TONIGHT_SHARE)} radius={0} />
-          <View style={styles.loadingText}><SkeletonText lines={2} lineHeight={16} /></View>
-        </View>
-      ) : (
-        <Welcome top={insets.top + 64} />
-      )}
-      {/* Same place and size as the Movies and Party titles, so every tab opens the same way. */}
-      <View style={[styles.wordmark, { top: insets.top + 12 }]} pointerEvents="none">
-        <AppWordmark />
-      </View>
-      {hero || feed.loading ? <View style={styles.moods}><GlassMoods value={mood} onChange={setMood} /></View> : null}
-      {hero ? <View style={styles.seeds}><SeedsCard /></View> : null}
-      {hero ? <View style={styles.surprise}><SurpriseButton tasteIds={feed.tasteGenreIds} /></View> : null}
-      {deck.length ? (
-        <FeedShelf row={{ id: 'party-deck', title: 'Your Party Deck', films: deck, caption: 'year' }} seeAll={false}
-          onParty={(r) => { party('Your Party Deck', r.films.map(fromFeed)); clearDeck(); }} />
-      ) : null}
-      {feed.rows.map((row) =>
-        row === 'watchlist' ? (
-          <LogShelf key="watchlist" title="Your Watchlist" films={watchlist}
-            onParty={() => party('Your Watchlist', watchlist.slice(0, 30).map(fromLog))} />
-        ) : row === 'spotlight' ? (
-          feed.spotlight ? <SpotlightSection key="spotlight" spotlight={feed.spotlight}
-            onParty={(r) => party(r.title, r.films.map(fromFeed))} /> : null
-        ) : row === 'doors' ? (
-          <Doors key="doors" />
-        ) : (
-          <FeedShelf key={row.id} row={row}
-            onParty={(r) => party(rowName(r), r.films.map(fromFeed))} />
-        ),
-      )}
-      {feed.rows.includes('watchlist') ? null : <LogShelf title="Your Watchlist" films={watchlist} />}
-      <LogShelf title="Recently Watched" films={watched} rated />
-    </Animated.ScrollView>
+    <DiscoverContext.Provider value={ctx}>
+      <Animated.ScrollView ref={scrollRef} style={styles.screen}
+        contentContainerStyle={{ paddingTop: enabled.has('header') ? 0 : insets.top, paddingBottom: insets.bottom + 80 }}
+        contentInsetAdjustmentBehavior="never" scrollEventThrottle={16}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} tintColor={colors.text} progressViewOffset={insets.top} />}>
+        {sections.map((s, i) => (
+          <SectionBoundary key={s.id} id={s.id}>
+            <Animated.View entering={entrance(i)}>
+              <s.component />
+            </Animated.View>
+          </SectionBoundary>
+        ))}
+        {sections.length ? null : <View style={{ height: insets.top }} />}
+      </Animated.ScrollView>
+    </DiscoverContext.Provider>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  loadingText: { paddingHorizontal: space.xl, paddingTop: space.lg, width: '70%' },
-  surprise: { marginTop: space.lg, paddingHorizontal: space.xl, alignItems: 'flex-start' },
-  moods: { marginTop: space.lg },
-  seeds: { marginTop: space.lg, paddingHorizontal: size.gutter },
-  wordmark: { position: 'absolute', left: size.gutter, right: size.gutter, zIndex: 2 },
 });

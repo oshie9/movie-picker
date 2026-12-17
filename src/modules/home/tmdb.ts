@@ -304,3 +304,14 @@ export async function hiddenGems(genreIds: number[]): Promise<TmdbFilm[]> {
 /** TMDB genre name to id, for discover queries. */
 export const GENRE_NAMES: Record<number, string> = GENRES;
 export const GENRE_IDS: Record<string, number> = Object.fromEntries(Object.entries(GENRES).map(([id, name]) => [name, Number(id)]));
+
+export type FilmFacts = { runtimeMinutes: number | null; certification: string | null };
+
+/** Runtime and US age rating from TMDB alone (no OMDb), cached 30 days. Used by Pick of the Day. */
+export async function filmFacts(tmdbId: number): Promise<FilmFacts> {
+  type Raw = { runtime?: number | null; release_dates?: { results?: { iso_3166_1: string; release_dates: { certification?: string }[] }[] } };
+  const data = await cachedGet<Raw>(`/movie/${tmdbId}`, { append_to_response: 'release_dates' }, 30 * DAY);
+  const us = data?.release_dates?.results?.find((r) => r.iso_3166_1 === 'US');
+  const cert = us?.release_dates.map((d) => d.certification?.trim()).find(Boolean) ?? null;
+  return { runtimeMinutes: data?.runtime || null, certification: cert };
+}

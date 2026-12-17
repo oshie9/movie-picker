@@ -1,23 +1,20 @@
-import RNMaskedView from '@react-native-masked-view/masked-view';
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useEffect, useState, type ComponentType, type ReactElement } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View, type ViewProps } from 'react-native';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
-import { Button, colors, imageCache, PressableScale, space, type } from '@/design';
+import { Button, colors, PressableScale, space, type } from '@/design';
 import { formatRuntime, getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
 import type { FilmDetails } from '@/lib/types';
 import { openAddToList, useListsEnabled } from '@/modules/lists';
 
+import { EdgeBlurArt } from './edge-blur-art';
 import type { HeroFilm } from './hero';
 import { StretchyBackdrop } from './stretchy';
 import { imdbIdFor } from './tmdb';
 import { TitleArt } from './title-art';
-
-const MaskedView = RNMaskedView as unknown as ComponentType<ViewProps & { maskElement: ReactElement }>;
 
 /** Hero height as a share of the screen. */
 export const TONIGHT_SHARE = 0.62;
@@ -86,26 +83,7 @@ export function TonightHero({ film, scrollY }: { film: HeroFilm; scrollY: Shared
         accessibilityRole="button" accessibilityLabel={`${film.title}, details`}>
         <StretchyBackdrop scrollY={scrollY} height={heroH}>
           <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface }]} />
-          {art ? (
-            <>
-              {/* The soft frame: the same art, heavily blurred, fills every edge. */}
-              <Image key={`b-${key}`} cachePolicy={imageCache} source={art} style={StyleSheet.absoluteFill}
-                contentFit="cover" blurRadius={36} transition={500} />
-              {/* The sharp art, faded out toward the top, sides and bottom so it melts into the blur. */}
-              <MaskedView style={StyleSheet.absoluteFill} maskElement={
-                <LinearGradient colors={['transparent', '#000', '#000', 'transparent']} locations={[0.02, 0.22, 0.62, 0.92]}
-                  style={StyleSheet.absoluteFill} />
-              }>
-                <MaskedView style={StyleSheet.absoluteFill} maskElement={
-                  <LinearGradient colors={['transparent', '#000', '#000', 'transparent']} locations={[0, 0.16, 0.84, 1]}
-                    start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-                }>
-                  <Image key={`s-${key}`} cachePolicy={imageCache} source={art} style={StyleSheet.absoluteFill}
-                    contentFit="cover" transition={500} />
-                </MaskedView>
-              </MaskedView>
-            </>
-          ) : null}
+          {art ? <EdgeBlurArt uri={art} artKey={key} /> : null}
           {/* Light at the top keeps the wordmark and status bar readable; the bottom sinks into the page. */}
           <LinearGradient
             colors={['rgba(11,11,13,0.55)', 'rgba(11,11,13,0)', 'rgba(11,11,13,0)', 'rgba(11,11,13,0.7)', colors.background]}

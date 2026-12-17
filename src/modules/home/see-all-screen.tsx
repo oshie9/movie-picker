@@ -2,10 +2,13 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { colors, SkeletonPoster, space } from '@/design';
+import { Button, colors, SkeletonPoster, space, type } from '@/design';
+import { openAddToList, useListsEnabled } from '@/modules/lists';
 
 import { doorById, doorFilms } from './catalog';
+import { fromFeed, launchParty } from './party-launch';
 import { Poster } from './poster';
+import { parseCuratedId, useCuratedRow } from './sections/curated-lists/use-curated';
 import { PosterMenuProvider, usePosterMenu } from './poster-menu';
 import { getFeedRow, rowName, type FeedFilm, type FeedRow } from './use-home-feed';
 
@@ -22,9 +25,13 @@ function RowGrid() {
   const { width } = useWindowDimensions();
   const door = rowId?.startsWith('door:') ? doorById(rowId.slice(5)) : undefined;
   const doorRow = useDoorRow(door?.id);
-  const row = door ? doorRow : getFeedRow(rowId);
+  const curated = rowId?.startsWith('curated:') ? parseCuratedId(rowId) : null;
+  const curatedRow = useCuratedRow(curated ? rowId : undefined);
+  const row = door ? doorRow : curated ? curatedRow ?? undefined : getFeedRow(rowId);
   const tile = (width - space.xl * 2 - space.md * (COLUMNS - 1)) / COLUMNS;
-  const title = door ? (door.id.startsWith('decade') ? `Best of the ${door.title}` : `${door.title} ${door.subtitle}`) : row ? rowName(row) : '';
+  const title = curated ? curated.vibe.title
+    : door ? door.heading ?? (door.id.startsWith('decade') ? `Best of the ${door.title}` : `${door.title} ${door.subtitle}`)
+    : row ? rowName(row) : '';
 
   return (
     <>
@@ -46,13 +53,14 @@ function RowGrid() {
           numColumns={COLUMNS}
           columnWrapperStyle={{ gap: space.md }}
           keyExtractor={(f) => String(f.tmdbId)}
+          ListHeaderComponent={curated ? <ListActions title={title} films={row.films} /> : undefined}
           renderItem={({ item }) => (
             <Poster tmdbId={item.tmdbId} title={item.title} year={item.year} poster={item.poster} width={tile}
               caption={item.outside ? 'Something different' : row.caption === 'because' && item.because ? `Like ${item.because.title}` : item.year}
               onLongPress={menu ? () => menu.open(item) : undefined} />
           )}
         />
-      ) : door ? (
+      ) : door || (curated && curatedRow === undefined) ? (
         <View style={[styles.screen, styles.content, styles.grid]}>
           {Array.from({ length: 9 }, (_, i) => <SkeletonPoster key={i} width={tile} />)}
         </View>
@@ -62,6 +70,24 @@ function RowGrid() {
         </View>
       )}
     </>
+  );
+}
+
+/** Curated list page buttons: start a party with these films, or save them all to one of your lists. */
+function ListActions({ title, films }: { title: string; films: FeedFilm[] }) {
+  const listsOn = useListsEnabled();
+  return (
+    <View style={styles.actions}>
+      <Text style={styles.count}>{films.length} films</Text>
+      <View style={styles.buttons}>
+        <Button title="Start a Party" icon="person.3.fill" variant="primary" flex haptic="press"
+          onPress={() => launchParty(title, films.map(fromFeed))} />
+        {listsOn ? (
+          <Button title="Add to List" icon="text.badge.plus" variant="glass" flex haptic="tap"
+            onPress={() => openAddToList(films.map((f) => ({ imdbID: null, tmdbId: f.tmdbId, title: f.title, year: f.year, poster: f.poster, backdrop: f.backdrop, genres: f.genres })))} />
+        ) : null}
+      </View>
+    </View>
   );
 }
 
@@ -85,5 +111,8 @@ const styles = StyleSheet.create({
   content: { padding: space.xl, gap: space.lg },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   center: { alignItems: 'center', justifyContent: 'center', padding: space.xl },
+  actions: { gap: space.md, marginBottom: space.sm },
+  count: { ...type.footnote },
+  buttons: { flexDirection: 'row', gap: 10 },
   muted: { color: colors.textSecondary, fontSize: 15, textAlign: 'center' },
 });
