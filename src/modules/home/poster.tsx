@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { memo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
-import { colors, fonts, radius } from '@/constants/theme';
+import { colors, radius } from '@/constants/theme';
 import { imageCache, PressableScale, TILE_PRESS_SCALE, type, WatchedMark } from '@/design';
 
 import { imdbIdFor } from './tmdb';
@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     padding: 10,
   },
-  fallback: { fontFamily: fonts.serif, fontSize: 18, color: colors.text },
+  fallback: { ...type.title3, color: colors.text },
   busy: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   caption: { ...type.caption, marginTop: 6 },
 });

@@ -7,7 +7,6 @@ import { colors, haptics, Skeleton, SkeletonText, space } from '@/design';
 import { useLog } from '@/lib/store';
 
 import { Doors } from './doors';
-import { FriendsActivityCard } from './friends-card';
 import { BANNER_SHARE, Hero, Welcome, type HeroFilm } from './hero';
 import { clearDeck, markSeen, useDeck } from './memory';
 import { MoodChips } from './mood-chips';
@@ -105,7 +104,6 @@ function Discover() {
       )}
       {feed.rows.includes('watchlist') ? null : <LogShelf title="Your Watchlist" films={watchlist} />}
       <LogShelf title="Recently Watched" films={watched} rated />
-      <FriendsActivityCard />
     </Animated.ScrollView>
   );
 }

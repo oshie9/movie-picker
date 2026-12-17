@@ -1,4 +1,3 @@
-import { DMSerifDisplay_400Regular, useFonts } from '@expo-google-fonts/dm-serif-display';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -25,13 +24,9 @@ const pageHeader = {
 } as const;
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({ DMSerifDisplay_400Regular });
-
   useEffect(() => {
-    if (loaded || error) SplashScreen.hideAsync();
-  }, [loaded, error]);
-
-  if (!loaded && !error) return null;
+    SplashScreen.hideAsync();
+  }, []);
 
   return (
     <ThemeProvider value={theme}>
