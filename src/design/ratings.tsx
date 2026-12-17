@@ -64,7 +64,7 @@ export function RatingsRow({ imdb, rottenTomatoes, size = 'regular' }: {
     <View style={styles.row}>
       {imdb ? (
         <View style={styles.item} accessible accessibilityLabel={`IMDb ${imdb} out of 10`}>
-          <ImdbBadge height={icon} />
+          <ImdbBadge height={Math.round(icon * 0.78)} />
           <Text style={textStyle}>{imdb}</Text>
         </View>
       ) : null}
