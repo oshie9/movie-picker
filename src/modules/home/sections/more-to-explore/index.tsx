@@ -3,7 +3,6 @@ import { StyleSheet, Text, View } from 'react-native';
 import { size, space, type } from '@/design';
 import { useLog } from '@/lib/store';
 
-import { Doors } from '../../doors';
 import { clearDeck, useDeck } from '../../memory';
 import { matchesMood } from '../../moods';
 import { fromFeed, fromLog, launchParty, type PartyFilm } from '../../party-launch';
@@ -16,7 +15,7 @@ import { useDiscover } from '../context';
 /**
  * More to Explore: everything Discover had before the sections (PR 41 to 85): the Taste Seeds card,
  * your Party Deck, the drawn rows (Because You Loved, theme worlds, decade and country rows, core rows),
- * Spotlight, the decade/country doors, your Watchlist and Recently Watched. Top Picks is left out while
+ * Spotlight, your Watchlist and Recently Watched. Top Picks is left out while
  * Made for You shows the same films.
  */
 export function MoreToExploreSection() {
@@ -45,7 +44,7 @@ export function MoreToExploreSection() {
           feed.spotlight ? <SpotlightSection key="spotlight" spotlight={feed.spotlight}
             onParty={(r) => party(r.title, r.films.map(fromFeed))} /> : null
         ) : row === 'doors' ? (
-          <Doors key="doors" />
+          null // The decade/country doors are their own switchable section now (off by default).
         ) : (
           <FeedShelf key={row.id} row={row} onParty={(r) => party(rowName(r), r.films.map(fromFeed))} />
         ),

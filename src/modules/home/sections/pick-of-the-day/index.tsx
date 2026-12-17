@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -5,11 +6,10 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, interpolate, useAnimatedStyle } from 'react-native-reanimated';
 
-import { Button, colors, GlassSurface, PressableScale, shadow, size, Skeleton, space, TILE_PRESS_SCALE, type } from '@/design';
+import { Button, colors, GlassSurface, imageCache, PressableScale, shadow, size, Skeleton, space, TILE_PRESS_SCALE, type } from '@/design';
 import { formatRuntime } from '@/lib/api';
 import { openAddToList, useListsEnabled } from '@/modules/lists';
 
-import { EdgeBlurArt } from '../../edge-blur-art';
 import { Welcome } from '../../hero';
 import { filmFacts, imdbIdFor, type FilmFacts } from '../../tmdb';
 import { TitleArt } from '../../title-art';
@@ -18,19 +18,21 @@ import { useDiscover } from '../context';
 import { usePickOfTheDay } from './use-pick';
 
 const RADIUS = 28;
-/** How far the art drifts against the scroll, as a share of the card height. */
+/** How far the blurred art drifts against the scroll, as a share of the card height. */
 const PARALLAX = 0.1;
+const PAD = space.lg;
 
 function useCardSize() {
   const { width, height } = useWindowDimensions();
   const w = width - size.gutter * 2;
-  return { w, h: Math.round(Math.min(w * 1.24, height * 0.56)) };
+  return { w, h: Math.round(Math.min(w * 0.95, Math.max(300, height * 0.4))) };
 }
 
 /**
- * Pick of the Day: one film chosen for your taste, the same all day. A rounded card with the PR 85
- * hero art (edge-blurred backdrop), a glass "Pick of the Day" label, the title logo, one quiet line
- * (year · runtime · rating) and two buttons: warm-white Details and glass Add to List.
+ * Pick of the Day: one film chosen for your taste, the same all day. A compact card (about 40% of the
+ * screen): the film's poster on the right, casting a shadow; on the left a glass "Pick of the Day"
+ * label, the title logo, one quiet line (year · runtime · rating) and the logline under it, all over
+ * a soft, tinted blur of the same poster. Warm-white Details and glass Add to List along the bottom.
  */
 export function PickOfTheDaySection() {
   const { film, loading } = usePickOfTheDay();
@@ -69,27 +71,46 @@ function PickCard({ film, w, h }: { film: FeedFilm; w: number; h: number }) {
     transform: [{ translateY: interpolate(scrollY.value, [-h, 0, h], [-h * PARALLAX, 0, h * PARALLAX], 'clamp') }],
   }));
 
-  const art = film.backdrop ?? film.poster;
+  const posterH = h - PAD * 2 - size.button - space.md;
+  const posterW = Math.round(posterH * (2 / 3));
+  const textW = w - PAD * 3 - posterW;
+  const art = film.poster ?? film.backdrop;
   return (
     <View style={[styles.wrap, shadow.card]}>
       <PressableScale onPress={openFilm} haptic="tap" scale={TILE_PRESS_SCALE} style={[styles.card, { width: w, height: h }]}
         accessibilityRole="button" accessibilityLabel={`Pick of the Day: ${film.title}. Details`}>
         <Animated.View style={[styles.art, { top: -h * PARALLAX, bottom: -h * PARALLAX }, artStyle]}>
-          {art ? <EdgeBlurArt uri={art} artKey={String(film.tmdbId)} vertical={[0, 0.12, 0.58, 0.95]} /> : null}
+          {art ? <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={40} cachePolicy={imageCache} transition={300} /> : null}
         </Animated.View>
-        <LinearGradient colors={['rgba(11,11,13,0.35)', 'rgba(11,11,13,0)', 'rgba(11,11,13,0.55)', 'rgba(11,11,13,0.92)']}
-          locations={[0, 0.22, 0.6, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+        {/* Tints the blur down so the words read, darker on the left where they sit. */}
+        <LinearGradient colors={['rgba(11,11,13,0.82)', 'rgba(11,11,13,0.55)', 'rgba(11,11,13,0.35)']} locations={[0, 0.55, 1]}
+          start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
+        <LinearGradient colors={['rgba(255,255,255,0.08)', 'rgba(255,255,255,0)']} locations={[0, 0.4]}
+          style={StyleSheet.absoluteFill} pointerEvents="none" />
 
-        <View style={styles.label}>
-          <GlassSurface style={[StyleSheet.absoluteFill, styles.pill]} intensity={30} />
-          <SymbolView name="sparkles" size={12} weight="bold" tintColor={colors.accent} />
-          <Text style={styles.labelText}>Pick of the Day</Text>
-        </View>
-
-        <Animated.View key={film.tmdbId} entering={FadeIn.duration(420)} style={styles.words} pointerEvents="box-none">
-          <TitleArt title={film.title} tmdbId={film.tmdbId} maxWidth={w - 80} maxHeight={84} />
-          {meta ? <Text style={styles.meta} numberOfLines={1}>{meta}</Text> : null}
-          {film.reason ? <Text style={styles.reason} numberOfLines={1}>{film.reason}</Text> : null}
+        <Animated.View key={film.tmdbId} entering={FadeIn.duration(420)} style={styles.body} pointerEvents="box-none">
+          <View style={styles.top} pointerEvents="box-none">
+            <View style={[styles.words, { width: textW }]}>
+              <View style={styles.label}>
+                <GlassSurface style={[StyleSheet.absoluteFill, styles.pill]} intensity={30} />
+                <SymbolView name="sparkles" size={12} weight="bold" tintColor={colors.accent} />
+                <Text style={styles.labelText}>Pick of the Day</Text>
+              </View>
+              <View style={styles.title}>
+                <TitleArt title={film.title} tmdbId={film.tmdbId} maxWidth={textW} maxHeight={56}
+                  textStyle={styles.titleText} />
+              </View>
+              {meta ? <Text style={styles.meta} numberOfLines={1}>{meta}</Text> : null}
+              {f?.logline ? <Text style={styles.logline} numberOfLines={3}>{f.logline}</Text> : null}
+              {film.reason ? <Text style={styles.reason} numberOfLines={1}>{film.reason}</Text> : null}
+            </View>
+            <View style={[styles.posterShadow, shadow.card, { width: posterW, height: posterH }]}>
+              <View style={styles.poster}>
+                {film.poster ? <Image source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy={imageCache} transition={300} /> : null}
+                <LinearGradient colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0)']} locations={[0, 0.3]} style={StyleSheet.absoluteFill} />
+              </View>
+            </View>
+          </View>
           <View style={styles.buttons}>
             <Button title="Details" icon="info.circle.fill" variant="primary" flex onPress={openFilm} haptic="press" />
             {listsOn ? <Button title="Add to List" icon="text.badge.plus" variant="glass" flex onPress={addToList} haptic="tap" /> : null}
@@ -104,14 +125,21 @@ const styles = StyleSheet.create({
   wrap: { marginTop: space.lg, marginHorizontal: size.gutter, borderRadius: RADIUS },
   card: { borderRadius: RADIUS, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassEdge },
   art: { position: 'absolute', left: 0, right: 0 },
+  body: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, padding: PAD, justifyContent: 'space-between' },
+  top: { flexDirection: 'row', justifyContent: 'space-between' },
+  words: { justifyContent: 'center' },
   label: {
-    position: 'absolute', top: space.lg, left: space.lg, flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 12, height: 30, borderRadius: 15, overflow: 'hidden',
+    alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: 12, height: 28, borderRadius: 14, overflow: 'hidden',
   },
-  pill: { borderRadius: 15 },
+  pill: { borderRadius: 14 },
   labelText: { ...type.footnote, fontWeight: '600', color: colors.text },
-  words: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: space.lg, paddingTop: 0, alignItems: 'center' },
-  meta: { ...type.subheadline, fontWeight: '500', color: colors.metaOnArt, marginTop: space.md, textAlign: 'center' },
-  reason: { ...type.footnote, fontWeight: '500', color: colors.metaOnArt, opacity: 0.8, marginTop: 4, textAlign: 'center' },
-  buttons: { flexDirection: 'row', gap: 10, marginTop: space.lg, alignSelf: 'stretch' },
+  title: { marginTop: space.md, alignItems: 'flex-start' },
+  titleText: { ...type.title2, fontWeight: '800', textAlign: 'left' },
+  meta: { ...type.footnote, fontWeight: '600', color: colors.metaOnArt, marginTop: space.sm },
+  logline: { ...type.footnote, color: colors.text, opacity: 0.9, marginTop: 6 },
+  reason: { ...type.caption, fontWeight: '500', color: colors.metaOnArt, opacity: 0.8, marginTop: 6 },
+  posterShadow: { borderRadius: 12 },
+  poster: { flex: 1, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassEdge },
+  buttons: { flexDirection: 'row', gap: 10 },
 });

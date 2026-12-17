@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, type TextStyle } from 'react-native';
 
 import { type } from '@/design';
 
@@ -14,13 +14,15 @@ type Props = {
   /** Largest box the logo may fill. Wide logos hit the width, tall ones the height. */
   maxWidth?: number;
   maxHeight?: number;
+  /** Extra style for the plain-text fallback (when the film has no title logo). */
+  textStyle?: TextStyle;
 };
 
 /**
  * A film's title the Apple TV way: the official title logo when TMDB has one, otherwise the title
  * in SF Pro (the iPhone system font) at a heavy weight with tight letter spacing.
  */
-export function TitleArt({ title, imdbID, tmdbId, maxWidth = 280, maxHeight = 110 }: Props) {
+export function TitleArt({ title, imdbID, tmdbId, maxWidth = 280, maxHeight = 110, textStyle }: Props) {
   const key = imdbID ?? String(tmdbId);
   const [logo, setLogo] = useState<{ key: string; logo: TitleLogo | null } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -55,7 +57,7 @@ export function TitleArt({ title, imdbID, tmdbId, maxWidth = 280, maxHeight = 11
     );
   }
   return (
-    <Text style={styles.text} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.6} accessibilityRole="header">
+    <Text style={[styles.text, textStyle]} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.6} accessibilityRole="header">
       {title}
     </Text>
   );
