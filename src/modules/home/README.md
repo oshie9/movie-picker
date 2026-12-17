@@ -1,5 +1,19 @@
 # Home module
 
+## Discover sections (PR: Discover as modular sections)
+
+Discover is a list of independent sections in `sections/registry.ts`, top to bottom:
+SeenIt header (wordmark, "Find your next movie", glass search), Mood Row (off by default),
+Pick of the Day, Made for You, Curated Lists, Explore by Decade, Browse Genres, More to Explore
+(all the older rows). Each section is a folder in `sections/` with its own component and hook,
+wrapped in its own error boundary and staggered spring entrance. Settings > Discover has one switch
+per section (kv `home:sections:v1`, backed up by Sync). `sections/engine.ts` is the seam for the
+Pass 2 recommendation engine: Pick of the Day and Made for You only read films through it.
+Pick of the Day is saved per calendar day (`home:pick-of-day:v1`). Curated Lists come from
+`sections/curated-lists/vibes.ts`; a list's id (`curated:<vibe>:<count>:<seed>`) rebuilds it on
+its page. Decade and genre tiles open See All doors (`door:decade-1970`, `door:genre-27`).
+New sections must use TMDB only (no OMDb).
+
 Owns the **Home** tab, Apple TV style:
 
 - **For You Tonight**: one big daily pick (rotates among your top 3) on a short banner, a quarter of

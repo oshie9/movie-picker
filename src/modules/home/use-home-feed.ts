@@ -40,6 +40,10 @@ export type HomeFeed = {
   loading: boolean;
   /** For You Tonight: one big pick, and why. */
   hero: { film: FeedFilm; reason: string } | null;
+  /** Taste-ranked films (best first), ignoring mood, nothing logged. Read through sections/engine.ts. */
+  taste: FeedFilm[];
+  /** Trending films you haven't logged: the fallback before you have any taste. */
+  trendingFresh: FeedFilm[];
   /** Rows and sections in display order. */
   rows: FeedItem[];
   /** This week's director or actor. */
@@ -53,6 +57,8 @@ export type HomeFeed = {
 /** Rows shown on Home, kept so the See All page can show the full list without refetching. */
 const rowsById = new Map<string, FeedRow>();
 export const getFeedRow = (id: string) => rowsById.get(id);
+/** Lets a Discover section publish its own row so See All can show it. */
+export const registerFeedRow = (row: FeedRow) => { rowsById.set(row.id, row); };
 /** A row's full name for Party and See All: "Because you loved X", "Best of the 90s", or the title. */
 export const rowName = (row: Pick<FeedRow, 'title' | 'eyebrow' | 'id'>) =>
   row.id.startsWith('because-') ? `Because you loved ${row.title}`
@@ -232,9 +238,14 @@ export function useHomeFeed(mood: Mood | null, seed: number): HomeFeed {
     const fits = (f: TmdbFilm) => !hidden.has(f.tmdbId) && matchesMood(f.genres, mood);
     const fresh = (f: TmdbFilm) => fits(f) && !allKeys.has(filmKey(f.title, f.year)) && !seedTmdbIds.has(f.tmdbId);
 
-    const ranked: Recommendation[] = ready
-      ? rankRecommendations(seeds, fetched.related, { tmdbIds: seedTmdbIds, keys: watchedKeys }).filter(fits)
+    const base: Recommendation[] = ready
+      ? rankRecommendations(seeds, fetched.related, { tmdbIds: seedTmdbIds, keys: watchedKeys })
       : [];
+    const ranked = base.filter(fits);
+    // Mood-free and never logged: what Pick of the Day and Made for You draw from (sections/engine.ts).
+    const unlogged = (f: TmdbFilm) => !hidden.has(f.tmdbId) && !allKeys.has(filmKey(f.title, f.year)) && !seedTmdbIds.has(f.tmdbId);
+    const tasteFilms = base.filter(unlogged);
+    const trendingFresh = (trending ?? []).filter(unlogged);
 
     // For You Tonight: fixed for the evening. Only a mood or "Not for Me" can swap it.
     const stored = readTonight();
@@ -334,6 +345,8 @@ export function useHomeFeed(mood: Mood | null, seed: number): HomeFeed {
     return {
       loading: hasTmdbKey() && (seedKey ? !ready : trending === null),
       hero: pick ? { film: pick, reason } : null,
+      taste: tasteFilms,
+      trendingFresh,
       rows,
       spotlight: spotlight && spotlight.films.length >= MIN_ROW ? spotlight : null,
       tasteGenreIds: genreKey ? genreKey.split('-').map(Number) : [],
