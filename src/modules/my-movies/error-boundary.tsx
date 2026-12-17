@@ -24,7 +24,7 @@ export class MyMoviesErrorBoundary extends Component<{ children: ReactNode }, St
     if (!this.state.error) return this.props.children;
     return (
       <View style={styles.wrap}>
-        <Text style={type.title3}>My Movies hit a snag</Text>
+        <Text style={type.title3}>Movies hit a snag</Text>
         <Text style={styles.text}>Your films are safe. Try again, and if this keeps happening, let us know.</Text>
         <Button title="Try Again" variant="secondary" onPress={() => this.setState({ error: null })} />
       </View>

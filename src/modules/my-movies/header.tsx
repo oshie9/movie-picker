@@ -14,7 +14,7 @@ export function MyMoviesHeader() {
   return (
     <View style={styles.row}>
       <Text style={styles.title} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit>
-        My Movies
+        Movies
       </Text>
       <SortMenu />
       <PressableScale
