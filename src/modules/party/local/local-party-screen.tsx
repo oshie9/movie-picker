@@ -13,6 +13,7 @@ import { buildLocalDeck, drawOne, shuffledFor } from './deck';
 import { FinalThree, FinalThreeBackground, type FinalCard } from './final-three';
 import { HoldButton } from './hold-button';
 import { MatchPill, type MatchEvent } from './match-pill';
+import { takePresetDeck } from './preset';
 import { Reveal, type Winner } from './reveal';
 import { clearSession, loadSession, saveSession, swipesSoFar, type Game } from './session';
 import { loadSettings, playerName, saveSettings, type LocalSettings } from './settings';
@@ -36,6 +37,8 @@ export function LocalPartyScreen() {
   const [settings, setSettings] = useState<LocalSettings>(loadSettings);
   const [phase, setPhase] = useState<Phase>({ kind: 'setup' });
   const [game, setGame] = useState<Game | null>(null);
+  // A deck handed over by another page (startPartyWithFilms): skip straight to who's watching.
+  const [preset] = useState(takePresetDeck);
   const navigation = useNavigation();
 
   // Second lock, in case iOS starts a back swipe anyway: React Navigation cancels the pop natively
@@ -48,8 +51,9 @@ export function LocalPartyScreen() {
     ]);
   });
 
-  // A party left unfinished? Offer to carry on.
+  // A party left unfinished? Offer to carry on (not when a ready-made deck was just chosen).
   useEffect(() => {
+    if (preset) return;
     const saved = loadSession(Date.now());
     if (!saved) return;
     const n = swipesSoFar(saved.game);
@@ -61,7 +65,7 @@ export function LocalPartyScreen() {
         { text: 'Continue', style: 'cancel', onPress: () => { setGame(saved.game); setPhase(saved.phase); } },
       ],
     );
-  }, []);
+  }, [preset]);
 
   // Save after every change.
   useEffect(() => {
@@ -78,7 +82,7 @@ export function LocalPartyScreen() {
   const start = async () => {
     setPhase({ kind: 'loading' });
     try {
-      const deck = await buildLocalDeck(entries, settings);
+      const deck = preset ? preset.films : await buildLocalDeck(entries, settings);
       if (deck.length < 2) {
         Alert.alert('Not Enough Films', 'Try choosing more genres or including rewatches.');
         setPhase({ kind: 'setup' });
@@ -99,7 +103,14 @@ export function LocalPartyScreen() {
   const close = () => router.back();
 
   let body;
-  if (phase.kind === 'setup') body = <SetupFlow settings={settings} update={update} onStart={start} />;
+  if (phase.kind === 'setup') body = (
+    <SetupFlow
+      settings={settings}
+      update={update}
+      onStart={start}
+      preset={preset && { title: preset.title, count: preset.films.length }}
+    />
+  );
   else if (phase.kind === 'reveal') body = <Reveal winner={phase.winner} />;
   else if (phase.kind === 'loading' || !game) body = <Loading />;
   else if (phase.kind === 'handoff') {
