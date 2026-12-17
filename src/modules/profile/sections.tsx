@@ -62,6 +62,7 @@ function Row({ icon, title, value }: { icon: SFSymbol; title: string; value: str
 
 /** Stats, Apple Health style: grouped inset lists with a value on the right of each row. */
 export function StatsSection({ s }: { s: ProfileStats }) {
+  if (!s.films) return <Text style={[type.subheadline, styles.empty]}>Log a few films and your stats fill in here.</Text>;
   const spreadMax = Math.max(1, ...s.spread);
   const genreMax = s.topGenres[0]?.[1] ?? 1;
   return (

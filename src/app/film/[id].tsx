@@ -161,3 +161,6 @@ const styles = StyleSheet.create({
   factValue: { ...type.subheadline, fontWeight: '600', color: colors.text },
   factLabel: { ...type.caption, fontWeight: '400', marginTop: 2 },
 });
+
+// Safety net: a crash shows Expo Router's retry screen instead of closing the app.
+export { ErrorBoundary } from 'expo-router';

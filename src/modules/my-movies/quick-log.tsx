@@ -1,9 +1,9 @@
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Modal, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
-import { Button, colors, haptics, ListRow, radius, size, space, type } from '@/design';
+import { Button, colors, haptics, ListRow, radius, size, Skeleton, SkeletonText, space, type } from '@/design';
 import { getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
 import type { FilmDetails, SearchResult } from '@/lib/types';
@@ -84,7 +84,16 @@ function Search({ query, setQuery, onPick }: { query: string; setQuery: (q: stri
         clearButtonMode="while-editing"
         accessibilityLabel="Search films"
       />
-      {loading && !results.length ? <ActivityIndicator style={styles.spinner} color={colors.accent} /> : null}
+      {loading && !results.length ? (
+        <View style={styles.results}>
+          {[0, 1, 2, 3].map((i) => (
+            <View key={i} style={styles.skeletonRow}>
+              <Skeleton width={40} height={60} radius={6} />
+              <SkeletonText lines={2} style={styles.flex} />
+            </View>
+          ))}
+        </View>
+      ) : null}
       {!loading && q.length >= 2 && state.error ? <Text style={styles.message}>{state.error}</Text> : null}
       {!loading && q.length >= 2 && !state.error && !results.length ? (
         <Text style={styles.message}>No films found. Try fewer words, or just the start of the title.</Text>
@@ -146,7 +155,7 @@ function LogFilm({ result, onDone }: { result: SearchResult; onDone: () => void 
       </View>
 
       {error ? <Text style={[type.subheadline, styles.center]}>{error}</Text> : null}
-      {!film && !error ? <ActivityIndicator color={colors.accent} /> : null}
+      {!film && !error ? <Skeleton height={120} radius={radius.lg} /> : null}
 
       {film ? (
         <>
@@ -193,7 +202,8 @@ const styles = StyleSheet.create({
     ...type.body, height: 40, marginHorizontal: size.gutter, marginBottom: space.sm, paddingHorizontal: 12,
     borderRadius: radius.sm, backgroundColor: colors.fill, color: colors.text,
   },
-  spinner: { marginTop: 24 },
+  skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  flex: { flex: 1 },
   message: { ...type.subheadline, textAlign: 'center', marginTop: 24, paddingHorizontal: size.gutter },
   results: { paddingHorizontal: size.gutter, paddingBottom: 40 },
   thumb: { width: 40, height: 60, borderRadius: 6, backgroundColor: colors.surface, overflow: 'hidden' },

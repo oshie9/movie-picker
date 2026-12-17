@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { useMemo } from 'react';
 import { Animated, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -35,7 +36,8 @@ export function ProfileScreen() {
   // About a quarter of the screen, status bar included.
   const bannerH = Math.round(height * 0.25);
   const name = account?.name ?? profile.name ?? 'You';
-  const s = profileStats(entries);
+  const s = useMemo(() => profileStats(entries), [entries]);
+  const trophies = useMemo(() => achievementCount(entries), [entries]);
   // No chosen banner yet: your highest-rated film's backdrop (favourites win ties).
   const fallbackBanner = entries
     .filter((e) => e.status === 'watched' && e.backdrop)
@@ -79,7 +81,7 @@ export function ProfileScreen() {
           <Stat label="Films Watched"><CountUp value={s.films} style={styles.statValue} /></Stat>
           <Stat label="Average Rating">{s.avg != null ? <CountUp value={s.avg} decimals={1} style={styles.statValue} /> : <Text style={styles.statValue}>–</Text>}</Stat>
           <Stat label="Watch Time"><CountUp value={s.hours} suffix="h" style={styles.statValue} /></Stat>
-          <Stat label="Achievements" last><CountUp value={achievementCount(entries)} style={styles.statValue} /></Stat>
+          <Stat label="Achievements" last><CountUp value={trophies} style={styles.statValue} /></Stat>
         </View>
 
         <Section title="Favorites" action={{ label: 'Edit', onPress: () => router.push('/profile/favourites') }}>

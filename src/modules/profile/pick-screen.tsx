@@ -3,7 +3,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { Button, colors, haptics, PressableScale, radius, size, space, type } from '@/design';
+import { Button, colors, haptics, PressableScale, radius, size, space, TILE_PRESS_SCALE, type } from '@/design';
 import { getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
 import { searchFilms } from '@/modules/search';
@@ -104,6 +104,10 @@ export function PickScreen() {
         style={styles.screen}
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="on-drag"
+        initialNumToRender={12}
+        maxToRenderPerBatch={12}
+        windowSize={7}
+        removeClippedSubviews
         contentContainerStyle={styles.content}
         columnWrapperStyle={{ gap: GAP }}
         ListHeaderComponent={header}
@@ -113,10 +117,10 @@ export function PickScreen() {
         renderItem={({ item }) => {
           const art = wide ? item.backdrop : item.poster;
           return (
-            <PressableScale onPress={() => choose(item)} haptic="select" accessibilityRole="button" accessibilityLabel={item.title}
+            <PressableScale onPress={() => choose(item)} haptic="select" scale={TILE_PRESS_SCALE} accessibilityRole="button" accessibilityLabel={item.title}
               style={{ width: tileW, marginBottom: GAP }}>
               <View style={[styles.tile, { height: wide ? tileW * 0.5625 : tileW * 1.5 }, current === item.imdbID && styles.selected]}>
-                {art ? <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+                {art ? <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} recyclingKey={item.imdbID} cachePolicy="memory-disk" />
                   : <Text style={styles.fallback} numberOfLines={3}>{item.title}</Text>}
                 {busy === item.imdbID ? <View style={styles.busy}><ActivityIndicator color={colors.text} /></View> : null}
               </View>
