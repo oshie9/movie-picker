@@ -1,7 +1,7 @@
 import Storage from 'expo-sqlite/kv-store';
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import type { FilmDetails, LogEntry, LogStatus } from './types';
+import type { FilmDetails, LogEntry, LogStatus, Review } from './types';
 
 const KEY = 'log:v1';
 
@@ -27,6 +27,8 @@ type Ctx = {
   addViewing: (film: FilmDetails, date?: string) => void;
   /** Fills in saved film facts (director, countries, genres, art) without touching status or rating. */
   enrich: (film: FilmDetails) => void;
+  /** Saves (or with null, deletes) the written review on a logged film. */
+  setReview: (imdbID: string, review: Review | null) => void;
 };
 
 const LogContext = createContext<Ctx | null>(null);
@@ -53,6 +55,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
         ...facts(film),
         rating: prev?.rating ?? null,
         favorite: prev?.favorite ?? false,
+        review: prev?.review ?? null,
         ...patch,
         status,
         updatedAt: now,
@@ -74,6 +77,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
         ...facts(film),
         rating: prev?.rating ?? null,
         favorite: prev?.favorite ?? false,
+        review: prev?.review ?? null,
         status: 'watched',
         updatedAt: now,
         watchedAt: viewings[0],
@@ -95,6 +99,16 @@ export function LogProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
+  const setReview = useCallback(
+    (imdbID: string, review: Review | null) => {
+      const current = latest.current;
+      const prev = current[imdbID];
+      if (!prev) return;
+      commit({ ...current, [imdbID]: { ...prev, review, updatedAt: new Date().toISOString() } });
+    },
+    [commit],
+  );
+
   const remove = useCallback(
     (imdbID: string) => {
       const next = { ...log };
@@ -112,8 +126,9 @@ export function LogProvider({ children }: { children: ReactNode }) {
       remove,
       addViewing,
       enrich,
+      setReview,
     }),
-    [log, update, remove, addViewing, enrich],
+    [log, update, remove, addViewing, enrich, setReview],
   );
 
   return <LogContext.Provider value={value}>{children}</LogContext.Provider>;
