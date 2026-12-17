@@ -144,8 +144,9 @@ function useCarouselFilms(): { films: CarouselFilm[]; loading: boolean } {
  * tilting away as they slide. The light behind it is the centred poster itself, blurred, and the
  * quiet details under it (title, length, ratings, a two-line summary, mood) follow the poster.
  * It drifts on its own; drag to glide through, tap a side poster to bring it in, tap the centre to open it.
- * The centred poster stays sharp; the others blur and dim with distance, and fade into the room at
- * the sides. Every frame of motion runs on the UI thread.
+ * The centred poster stays sharp; the others blur, dim and melt into the room continuously with
+ * distance. The falloff lives inside each poster (no overlay bands across the shelf), so there are
+ * never seams between the centre and its neighbours. Every frame of motion runs on the UI thread.
  */
 export function Carousel({ width, height: maxHeight, films: given, index, onCentre, onOpen, autoPlay = true, room = ROOM }: {
   width: number;
@@ -284,11 +285,6 @@ export function Carousel({ width, height: maxHeight, films: given, index, onCent
                 ? <Card key={f.key} film={f} index={i} count={n} pos={pos} cardW={cardW} cardH={cardH} step={step} />
                 : null;
             })}
-            {/* Soft falloff at the sides: the far posters melt into the room instead of ending at the edge. */}
-            <LinearGradient pointerEvents="none" colors={[room, `${room}00`]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }}
-              style={[styles.edgeFade, { left: 0, width: width * 0.16 }]} />
-            <LinearGradient pointerEvents="none" colors={[`${room}00`, room]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }}
-              style={[styles.edgeFade, { right: 0, width: width * 0.16 }]} />
           </View>
         </GestureDetector>
       </GestureHandlerRootView>
@@ -345,6 +341,10 @@ function Details({ film, onOpen }: { film: CarouselFilm; onOpen: () => void }) {
   );
 }
 
+/** An eased (not linear) fade from the room to clear, so there is no visible band where it ends. */
+const MELT = [ROOM, 'rgba(5,5,5,0.82)', 'rgba(5,5,5,0.5)', 'rgba(5,5,5,0.2)', 'rgba(5,5,5,0.05)', 'rgba(5,5,5,0)'] as const;
+const MELT_AT = [0, 0.14, 0.34, 0.56, 0.76, 0.95] as const;
+
 function Card({ film, index, count, pos, cardW, cardH, step }: {
   film: CarouselFilm; index: number; count: number; pos: SharedValue<number>; cardW: number; cardH: number; step: number;
 }) {
@@ -356,7 +356,7 @@ function Card({ film, index, count, pos, cardW, cardH, step }: {
     const a = Math.abs(d);
     return {
       zIndex: Math.round(100 - a * 10),
-      opacity: interpolate(a, [0, 1.6, 2.2], [1, 1, 0], 'clamp'),
+      opacity: interpolate(a, [0, 1.2, 2.3], [1, 1, 0], 'clamp'),
       transform: [
         { perspective: 1000 },
         { translateX: d * step },
@@ -375,7 +375,7 @@ function Card({ film, index, count, pos, cardW, cardH, step }: {
     let d = index - pos.value;
     d = ((d % count) + count) % count;
     if (d > count / 2) d -= count;
-    return { opacity: interpolate(Math.abs(d), [0, 0.15, 1, 2], [0, 0, 0.42, 0.72], 'clamp') };
+    return { opacity: interpolate(Math.abs(d), [0, 1, 2], [0, 0.34, 0.62], 'clamp') };
   });
   // Focus by distance: the centre is sharp, neighbours go soft, the far ones softer still.
   // Two pre-blurred copies cross-fade on the UI thread (opacity only), so it holds 120Hz.
@@ -383,20 +383,31 @@ function Card({ film, index, count, pos, cardW, cardH, step }: {
     let d = index - pos.value;
     d = ((d % count) + count) % count;
     if (d > count / 2) d -= count;
-    return { opacity: interpolate(Math.abs(d), [0.08, 0.9], [0, 1], 'clamp') };
+    return { opacity: interpolate(Math.abs(d), [0, 1], [0, 1], 'clamp') };
   });
   const deepBlur = useAnimatedStyle(() => {
     let d = index - pos.value;
     d = ((d % count) + count) % count;
     if (d > count / 2) d -= count;
-    return { opacity: interpolate(Math.abs(d), [1, 1.9], [0, 1], 'clamp') };
+    return { opacity: interpolate(Math.abs(d), [0.9, 2], [0, 1], 'clamp') };
   });
+  // The outer side of a side poster melts into the room: a wide, eased fade inside the poster
+  // itself, stronger the further out it sits. Left-hand posters fade on their left, right-hand on their right.
+  const melt = (side: -1 | 1) => {
+    'worklet';
+    let d = index - pos.value;
+    d = ((d % count) + count) % count;
+    if (d > count / 2) d -= count;
+    return { opacity: interpolate(d * side, [0.2, 1, 2], [0, 0.45, 0.85], 'clamp') };
+  };
+  const meltLeft = useAnimatedStyle(() => melt(-1));
+  const meltRight = useAnimatedStyle(() => melt(1));
   // Blurred copies don't need full resolution: a small poster blurs faster and looks the same.
   const small = film.poster.replace('/t/p/w500/', '/t/p/w185/');
 
   return (
     <Animated.View style={[styles.card, { width: cardW, height: cardH, top: 8 }, style]}>
-      <Animated.View style={[styles.glow, { width: cardW, height: cardH }, rim]} />
+      <Animated.View style={[styles.glow, { left: cardW * 0.08, width: cardW * 0.84, height: cardH }, rim]} />
       <View style={[styles.face, { width: cardW, height: cardH }]}>
         <Image cachePolicy={imageCache} source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={film.key} transition={0} />
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, softBlur]}>
@@ -407,6 +418,12 @@ function Card({ film, index, count, pos, cardW, cardH, step }: {
         </Animated.View>
         <LinearGradient colors={['rgba(255,255,255,0.1)', 'rgba(255,255,255,0)']} locations={[0, 0.3]} style={StyleSheet.absoluteFill} />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, shade]} />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, meltLeft]}>
+          <LinearGradient colors={MELT} locations={MELT_AT} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
+        </Animated.View>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, meltRight]}>
+          <LinearGradient colors={MELT} locations={MELT_AT} start={{ x: 1, y: 0.5 }} end={{ x: 0, y: 0.5 }} style={StyleSheet.absoluteFill} />
+        </Animated.View>
         <WatchedMark imdbID={film.imdbID} title={film.title} year={film.year} />
         <Animated.View style={[StyleSheet.absoluteFill, styles.rim, rim]} />
       </View>
@@ -417,10 +434,9 @@ function Card({ film, index, count, pos, cardW, cardH, step }: {
 const styles = StyleSheet.create({
   ambient: { position: 'absolute', left: 0, opacity: 0.55 },
   card: { position: 'absolute' },
-  edgeFade: { position: 'absolute', top: 0, bottom: 0, zIndex: 200, opacity: 0.85 },
   glow: {
     position: 'absolute', borderRadius: 20, backgroundColor: '#111',
-    shadowColor: '#000', shadowOpacity: 0.7, shadowRadius: 24, shadowOffset: { width: 0, height: 16 },
+    shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 30, shadowOffset: { width: 0, height: 22 },
   },
   face: { borderRadius: 20, overflow: 'hidden', backgroundColor: '#161616' },
   rim: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(255,255,255,0.22)' },
