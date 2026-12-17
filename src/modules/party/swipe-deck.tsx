@@ -12,14 +12,18 @@ import {
   GestureDetector, GestureHandlerRootView, useCompetingGestures, useExclusiveGestures, usePanGesture, useTapGesture,
 } from 'react-native-gesture-handler';
 import Animated, {
-  Easing, interpolate, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming,
+  Easing, interpolate, withDelay, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
-import { colors, haptics, space, spring } from '@/design';
+import { colors, haptics, RatingsRow, space, spring } from '@/design';
 import { formatRuntime, getFilm } from '@/lib/api';
+import { CastRow } from '@/modules/film-cast';
+import { TrailerPill } from '@/modules/film-trailer';
+
+import { MoodPills, moodsFor, runtimeText, useFilmFacts } from './film-facts';
 
 /** A film on a swipe card. Online parties and pass-the-phone parties both map their films to this. */
 export type DeckFilm = {
@@ -61,7 +65,8 @@ const RED = colors.danger;
 const PINK = colors.love;
 /** Warm projector light around the active card. */
 const WARM = colors.warmLight;
-const INFO_H = 76;
+/** Room under the poster for the title, meta, ratings, a two-line summary and mood tags. */
+const INFO_H = 150;
 /** How many cards are on screen: the active one, two fanned out behind it, and two waiting. */
 const LAYERS = 5;
 
@@ -102,12 +107,6 @@ function usePlot(film: DeckFilm | undefined) {
   return loglines.get(film.imdbID) ?? (fetched?.id === film.imdbID ? fetched.text : null);
 }
 
-const runtimeText = (minutes: number | null | undefined) => {
-  if (!minutes) return null;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return h ? `${h}h${m ? ` ${m}m` : ''}` : `${m}m`;
-};
 
 const SHORT_GENRE: Record<string, string> = { 'Science Fiction': 'Sci-Fi', Documentary: 'Doc' };
 
@@ -129,6 +128,11 @@ export function SwipeDeck({ films, onChoose, allowLove }: Props) {
   const press = useSharedValue(0);
   const heart = useSharedValue(0);
   const armed = useSharedValue(0);
+  // The deck's entrance: the top card grows up into place and the fanned cards spread out from behind it.
+  const intro = useSharedValue(0);
+  useEffect(() => {
+    intro.set(withDelay(80, withSpring(1, { damping: 22, stiffness: 150, mass: 1 })));
+  }, [intro]);
   const busy = useSharedValue(false);
   const stack = useSharedValue<string[]>(films.map((f) => f.key));
 
@@ -274,7 +278,7 @@ export function SwipeDeck({ films, onChoose, allowLove }: Props) {
             <View style={[styles.hit, { width: box.width, height: box.height }]}>
               {layers.map((film) => (
                 <Card key={film.key} film={film} width={cardW} height={cardH} screenW={screenW} threshold={threshold}
-                  stack={stack} dragX={dragX} dragY={dragY} press={press} heart={heart} />
+                  stack={stack} dragX={dragX} dragY={dragY} press={press} heart={heart} intro={intro} />
               ))}
             </View>
           </GestureDetector>
@@ -311,10 +315,10 @@ export function SwipeDeck({ films, onChoose, allowLove }: Props) {
 }
 
 /** One film in the stack. Its place (active, fanned out, waiting) is worked out on the UI thread. */
-function Card({ film, width, height, screenW, threshold, stack, dragX, dragY, press, heart }: {
+function Card({ film, width, height, screenW, threshold, stack, dragX, dragY, press, heart, intro }: {
   film: DeckFilm; width: number; height: number; screenW: number; threshold: number;
   stack: SharedValue<string[]>; dragX: SharedValue<number>; dragY: SharedValue<number>;
-  press: SharedValue<number>; heart: SharedValue<number>;
+  press: SharedValue<number>; heart: SharedValue<number>; intro: SharedValue<number>;
 }) {
   const key = film.key;
 
@@ -323,13 +327,14 @@ function Card({ film, width, height, screenW, threshold, stack, dragX, dragY, pr
     if (role < 0) return { opacity: 0, transform: [{ translateX: screenW * 2 }] };
     if (role === 0) {
       const a = Math.min(Math.abs(dragX.value) / screenW, 1);
+      const g = intro.value;
       return {
-        opacity: 1,
+        opacity: Math.min(1, g * 1.6),
         transform: [
           { translateX: dragX.value },
-          { translateY: dragY.value },
+          { translateY: dragY.value + (1 - g) * 60 },
           { rotate: `${(dragX.value / screenW) * 11}deg` },
-          { scale: 1 - press.value * 0.025 - a * 0.03 },
+          { scale: (1 - press.value * 0.025 - a * 0.03) * (0.72 + 0.28 * g) },
         ],
       };
     }
@@ -338,12 +343,13 @@ function Card({ film, width, height, screenW, threshold, stack, dragX, dragY, pr
     const from = SLOTS[Math.min(role, LAYERS - 1)];
     const to = SLOTS[role - 1];
     const mix = (p: number, q: number) => p + (q - p) * a;
+    const g = intro.value;
     return {
-      opacity: mix(from.opacity, to.opacity),
+      opacity: mix(from.opacity, to.opacity) * Math.min(1, g * 1.4),
       transform: [
-        { translateX: mix(from.x, to.x) * width },
-        { translateY: (1 - mix(from.scale, to.scale)) * height * 0.12 },
-        { rotate: `${mix(from.rot, to.rot)}deg` },
+        { translateX: mix(from.x, to.x) * width * g },
+        { translateY: (1 - mix(from.scale, to.scale)) * height * 0.12 + (1 - g) * 60 },
+        { rotate: `${mix(from.rot, to.rot) * g}deg` },
         { scale: mix(from.scale, to.scale) },
       ],
     };
@@ -381,8 +387,13 @@ function Card({ film, width, height, screenW, threshold, stack, dragX, dragY, pr
     transform: [{ scale: 0.3 + heart.value * 0.7 }],
   }));
 
-  const genre = film.genres[0] ? SHORT_GENRE[film.genres[0]] ?? film.genres[0] : null;
-  const meta = [film.year, genre, runtimeText(film.runtimeMinutes)].filter(Boolean).join('  ·  ');
+  const facts = useFilmFacts({ imdbID: film.imdbID, tmdbId: film.tmdbId });
+  const genres = film.genres.length ? film.genres : facts?.genres ?? [];
+  const genre = genres[0] ? SHORT_GENRE[genres[0]] ?? genres[0] : null;
+  const minutes = film.runtimeMinutes ?? facts?.runtimeMinutes;
+  const meta = [film.year, runtimeText(minutes), genre].filter(Boolean).join('  ·  ');
+  const summary = film.overview ?? facts?.summary ?? null;
+  const moods = moodsFor(genres, minutes, facts?.imdbRating);
   const shape = { width, height, borderRadius: 22 };
 
   return (
@@ -412,6 +423,15 @@ function Card({ film, width, height, screenW, threshold, stack, dragX, dragY, pr
             {film.title.toUpperCase()}
           </Text>
           {meta ? <Text style={styles.meta} numberOfLines={1}>{meta}</Text> : null}
+          <View style={styles.ratings}>
+            <RatingsRow imdb={facts?.imdbRating} rottenTomatoes={facts?.rottenTomatoes} size="small" />
+          </View>
+          {summary ? <Text style={styles.summary} numberOfLines={2}>{summary}</Text> : null}
+          <MoodPills moods={moods} compact />
+        </View>
+        {/* Tap anywhere on the card for the full details. */}
+        <View style={styles.info}>
+          <SymbolView name="info.circle" size={20} tintColor="rgba(255,255,255,0.55)" />
         </View>
 
         <Animated.View style={[styles.badge, styles.badgeLeft, yesBadge]}>
@@ -434,8 +454,12 @@ function Card({ film, width, height, screenW, threshold, stack, dragX, dragY, pr
 /** The full details as an iOS sheet: backdrop, title, details and plot. Opens with a tap on the card. */
 function DetailsSheet({ film, plot, onClose }: { film: DeckFilm | null; plot: string | null; onClose: () => void }) {
   const insets = useSafeAreaInsets();
+  const facts = useFilmFacts(film ? { imdbID: film.imdbID, tmdbId: film.tmdbId } : null);
+  const minutes = film?.runtimeMinutes ?? facts?.runtimeMinutes ?? null;
+  const moods = film ? moodsFor(film.genres.length ? film.genres : facts?.genres ?? [], minutes, facts?.imdbRating) : [];
+  const imdbID = film?.imdbID ?? facts?.imdbID ?? null;
   const meta = film
-    ? [film.year, film.genres.join(', '), formatRuntime(film.runtimeMinutes ?? null)].filter(Boolean).join(' · ')
+    ? [film.year, (film.genres.length ? film.genres : facts?.genres ?? []).join(', '), formatRuntime(minutes)].filter(Boolean).join(' · ')
     : '';
   return (
     <Modal visible={!!film} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
@@ -453,8 +477,14 @@ function DetailsSheet({ film, plot, onClose }: { film: DeckFilm | null; plot: st
                 : film.reason ? <Text style={styles.eyebrow}>{film.reason.toUpperCase()}</Text> : null}
               <Text style={styles.sheetTitle}>{film.title}</Text>
               {meta ? <Text style={styles.sheetMeta}>{meta}</Text> : null}
-              <Text style={styles.sheetPlot}>{plot ?? 'No summary available.'}</Text>
+              <View style={styles.sheetRow}>
+                <RatingsRow imdb={facts?.imdbRating} rottenTomatoes={facts?.rottenTomatoes} />
+              </View>
+              {moods.length ? <View style={styles.sheetMoods}><MoodPills moods={moods} /></View> : null}
+              <Text style={styles.sheetPlot}>{plot ?? facts?.summary ?? 'No summary available.'}</Text>
+              {imdbID ? <View style={styles.sheetTrailer}><TrailerPill imdbID={imdbID} /></View> : null}
             </View>
+            {imdbID ? <View style={styles.sheetCast}><CastRow imdbID={imdbID} /></View> : null}
           </ScrollView>
           <Pressable onPress={onClose} style={styles.sheetClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
             <BlurView intensity={40} tint="systemChromeMaterialDark" style={StyleSheet.absoluteFill} />
@@ -496,7 +526,10 @@ const styles = StyleSheet.create({
   dim: { backgroundColor: '#000', borderRadius: 22 },
   noPoster: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl, backgroundColor: colors.surface },
   noPosterText: { fontSize: 24, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  plate: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, gap: 5, marginTop: -6 },
+  plate: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, gap: 6, marginTop: -10 },
+  ratings: { minHeight: 18, justifyContent: 'center' },
+  summary: { fontSize: 12.5, lineHeight: 17, color: 'rgba(235,235,245,0.6)', textAlign: 'center' },
+  info: { position: 'absolute', bottom: 12, right: 12 },
   wildRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   wild: { fontSize: 10, fontWeight: '700', letterSpacing: 1.2, color: colors.accent },
   title: { fontSize: 19, fontWeight: '600', letterSpacing: 4, color: '#F2EEE8', textAlign: 'center' },
@@ -525,6 +558,10 @@ const styles = StyleSheet.create({
   sheetBody: { paddingHorizontal: space.xl, gap: 6, marginTop: -24 },
   sheetTitle: { fontSize: 30, lineHeight: 35, fontWeight: '800', letterSpacing: -0.5, color: colors.text },
   sheetMeta: { fontSize: 14, color: colors.textSecondary, marginTop: 2 },
+  sheetRow: { marginTop: space.sm, alignItems: 'flex-start' },
+  sheetMoods: { marginTop: space.sm, alignItems: 'flex-start' },
+  sheetTrailer: { marginTop: space.lg, alignItems: 'flex-start' },
+  sheetCast: { marginTop: space.xl },
   sheetPlot: { fontSize: 17, lineHeight: 24, color: '#E5E5EA', marginTop: space.md },
   sheetClose: {
     position: 'absolute', top: 14, right: 16, width: 30, height: 30, borderRadius: 15, overflow: 'hidden',

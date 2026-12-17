@@ -57,7 +57,13 @@ export function SetupFlow({ settings, update, onStart, preset }: Props) {
   let primary = 'Continue';
   let secondary: { title: string; onPress: () => void } | null = null;
   const name = steps[step];
-  if (name === 'names') page = <NamesStep settings={settings} update={update} preset={preset} />;
+  if (name === 'names') {
+    page = <NamesStep settings={settings} update={update} preset={preset} />;
+    // Two taps to a party: same people and choices as last time, straight to swiping.
+    if (!preset && settings.players.some((p) => p.trim())) {
+      secondary = { title: 'Start with Last Time’s Settings', onPress: () => { haptics.commit(); onStart(); } };
+    }
+  }
   else if (name === 'count') page = <CountStep settings={settings} update={update} />;
   else if (name === 'genres') {
     page = <GenresStep settings={settings} update={update} />;
@@ -310,7 +316,7 @@ const styles = StyleSheet.create({
   dotOn: { backgroundColor: colors.text, width: 18 },
   page: { paddingHorizontal: space.xl + 4, paddingTop: space.xxl, paddingBottom: space.xl },
   header: { alignItems: 'center', gap: space.md, marginBottom: space.xxl },
-  title: { fontSize: 32, lineHeight: 38, fontWeight: '700', letterSpacing: 0.2, color: colors.text, textAlign: 'center', marginTop: space.sm },
+  title: { fontSize: 34, lineHeight: 41, fontWeight: '700', letterSpacing: 0.4, color: colors.text, textAlign: 'center', marginTop: space.sm },
   subtitle: { fontSize: 17, lineHeight: 23, color: colors.textSecondary, textAlign: 'center' },
   group: { backgroundColor: colors.surface, borderRadius: radius.md, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, minHeight: 50 },

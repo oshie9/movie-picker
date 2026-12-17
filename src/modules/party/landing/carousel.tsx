@@ -2,21 +2,36 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
-  interpolate, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, type SharedValue,
+  FadeIn, interpolate, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, type SharedValue,
 } from 'react-native-reanimated';
-import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { colors, haptics } from '@/design';
+import { colors, haptics, RatingsRow, size, type } from '@/design';
 import { useLog } from '@/lib/store';
 
-export type CarouselFilm = { key: string; poster: string; imdbID?: string; tmdbId?: number };
+import { MoodPills, moodsFor, runtimeText, useFilmFacts } from '../film-facts';
+import { GENRES } from '../local/deck';
+
+export type CarouselFilm = {
+  key: string;
+  poster: string;
+  imdbID?: string;
+  tmdbId?: number;
+  title?: string;
+  year?: string | null;
+  genres?: string[];
+  overview?: string | null;
+};
 
 const TMDB_KEY = process.env.EXPO_PUBLIC_TMDB_KEY;
-const GOLD = colors.gold;
+/** The Party tab's background, which the ambient light fades into. */
+const ROOM = '#050505';
+const GENRE_NAME = new Map(GENRES.map((g) => [g.id, g.name]));
+/** Critically damped: the carousel glides to a stop with no wobble, like Apple TV's shelves. */
+const GLIDE = { damping: 26, stiffness: 170, mass: 1 };
 
 const shuffle = <T,>(list: T[]) => {
   const a = [...list];
@@ -52,10 +67,16 @@ function useCarouselFilms(): CarouselFilm[] {
     const page = 1 + Math.floor(Math.random() * 3);
     fetch(`https://api.themoviedb.org/3/trending/movie/week?page=${page}&api_key=${TMDB_KEY}`)
       .then((r) => r.json())
-      .then((d: { results?: { id: number; poster_path: string | null; external_ids?: unknown }[] }) => {
+      .then((d: { results?: {
+        id: number; poster_path: string | null; title?: string; release_date?: string; overview?: string; genre_ids?: number[];
+      }[] }) => {
         if (!alive) return;
         const films = (d.results ?? []).filter((m) => m.poster_path)
-          .map((m) => ({ key: `tmdb:${m.id}`, tmdbId: m.id, poster: `https://image.tmdb.org/t/p/w500${m.poster_path}` }));
+          .map((m) => ({
+            key: `tmdb:${m.id}`, tmdbId: m.id, poster: `https://image.tmdb.org/t/p/w500${m.poster_path}`,
+            title: m.title, year: m.release_date?.slice(0, 4) ?? null, overview: m.overview || null,
+            genres: (m.genre_ids ?? []).map((g) => GENRE_NAME.get(g)).filter((g): g is string => !!g),
+          }));
         setTrending(shuffle(films).slice(0, 9));
       })
       .catch(() => {});
@@ -65,7 +86,10 @@ function useCarouselFilms(): CarouselFilm[] {
   const [fallbackOrder] = useState(() => Math.random());
   const mine = entries
     .filter((e) => e.poster)
-    .map((e) => ({ key: e.imdbID, poster: e.poster as string, imdbID: e.imdbID, watchlist: e.status === 'watchlist' }));
+    .map((e) => ({
+      key: e.imdbID, poster: e.poster as string, imdbID: e.imdbID, watchlist: e.status === 'watchlist',
+      title: e.title, year: e.year, genres: e.genres,
+    }));
   if (trending?.length) {
     // One or two from your watchlist, slipped in among the popular films.
     const picks = mine.filter((f) => f.watchlist)
@@ -86,39 +110,46 @@ function useCarouselFilms(): CarouselFilm[] {
 }
 
 /**
- * A fan of posters with the centre one standing on a ring of light, like a showroom turntable.
- * It drifts on its own; drag it sideways to spin it, tap the centre poster to open that film.
- * Everything moves on the UI thread.
+ * Apple TV-style shelf: one large poster in the middle with its neighbours peeking in at the sides,
+ * tilting away as they slide. The light behind it is the centred poster itself, blurred, and the
+ * quiet details under it (title, length, ratings, a two-line summary, mood) follow the poster.
+ * It drifts on its own; drag to glide through, tap a side poster to bring it in, tap the centre to open it.
+ * Every frame of motion runs on the UI thread.
  */
 export function Carousel({ width, films: given }: { width: number; films?: CarouselFilm[] }) {
   const own = useCarouselFilms();
   const films = given ?? own;
   const n = films.length;
-  const cardW = Math.round(Math.min(width * 0.47, 200));
+  const cardW = Math.round(Math.min(width * 0.68, 300));
   const cardH = Math.round(cardW * 1.5);
-  const step = cardW * 0.56;
+  const step = cardW * 0.92 + 14;
   const pos = useSharedValue(0);
   const start = useSharedValue(0);
   const lastTouch = useRef(0);
+  const [centre, setCentre] = useState(0);
 
   useEffect(() => {
     if (films.length) Image.prefetch(films.map((f) => f.poster));
   }, [films]);
 
-  // Turn by one every few seconds while nobody is touching it.
+  // Glide on by one every few seconds while nobody is touching it.
   useEffect(() => {
     if (n < 2) return;
     const id = setInterval(() => {
       if (Date.now() - lastTouch.current < 6000) return;
-      pos.set(withSpring(Math.round(pos.value) + 1, { damping: 20, stiffness: 90 }));
-    }, 4200);
+      pos.set(withSpring(Math.round(pos.value) + 1, GLIDE));
+    }, 5200);
     return () => clearInterval(id);
   }, [n, pos]);
 
   const touched = () => { lastTouch.current = Date.now(); };
-  const tick = () => haptics.select();
+  const settle = (index: number) => {
+    haptics.select();
+    setCentre(index);
+  };
+  const wrap = (index: number) => (n ? ((index % n) + n) % n : 0);
   const open = async (index: number) => {
-    const film = films[((index % n) + n) % n];
+    const film = films[wrap(index)];
     if (!film) return;
     haptics.tap();
     const id = film.imdbID ?? (film.tmdbId ? await imdbIdOf(film.tmdbId) : null);
@@ -126,7 +157,7 @@ export function Carousel({ width, films: given }: { width: number; films?: Carou
   };
 
   useAnimatedReaction(() => Math.round(pos.value), (now, before) => {
-    if (before !== null && now !== before) scheduleOnRN(tick);
+    if (before !== null && now !== before) scheduleOnRN(settle, now);
   });
 
   const pan = usePanGesture({
@@ -143,45 +174,75 @@ export function Carousel({ width, films: given }: { width: number; films?: Carou
     },
     onDeactivate: (e) => {
       'worklet';
-      const target = Math.round(pos.value - (e.velocityX / step) * 0.18);
-      pos.set(withSpring(target, { damping: 19, stiffness: 120, velocity: -e.velocityX / step }));
+      // A flick carries on a little, then the nearest poster glides into the centre.
+      const target = Math.round(pos.value - (e.velocityX / step) * 0.16);
+      pos.set(withSpring(target, { ...GLIDE, velocity: -e.velocityX / step }));
       scheduleOnRN(touched);
     },
   });
   const tap = useTapGesture({
-    onActivate: () => {
+    onActivate: (e) => {
       'worklet';
-      scheduleOnRN(open, Math.round(pos.value));
+      const off = e.x - width / 2;
+      if (Math.abs(off) <= cardW / 2) {
+        scheduleOnRN(open, Math.round(pos.value));
+      } else {
+        pos.set(withSpring(Math.round(pos.value) + (off > 0 ? 1 : -1), GLIDE));
+        scheduleOnRN(touched);
+      }
     },
   });
   const gesture = useCompetingGestures(pan, tap);
 
-  const height = cardH + 70;
+  const film = films[wrap(centre)];
   return (
-    <GestureHandlerRootView style={{ width, height }}>
-      {/* The pedestal: rings of light under the centre poster. */}
-      <View style={[StyleSheet.absoluteFill, { top: cardH - 30 }]} pointerEvents="none">
-        <Svg width={width} height={90}>
-          <Defs>
-            <RadialGradient id="pool" cx="50%" cy="50%" rx="50%" ry="50%">
-              <Stop offset="0" stopColor={GOLD} stopOpacity={0.45} />
-              <Stop offset="1" stopColor={GOLD} stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          <Ellipse cx={width / 2} cy={30} rx={cardW * 1.35} ry={34} fill="url(#pool)" />
-          <Ellipse cx={width / 2} cy={24} rx={cardW * 0.78} ry={13} fill="#120E09" stroke="rgba(232,185,106,0.55)" strokeWidth={1} />
-          <Ellipse cx={width / 2} cy={30} rx={cardW * 1.02} ry={19} fill="none" stroke={GOLD} strokeWidth={2.5} strokeOpacity={0.9} />
-          <Ellipse cx={width / 2} cy={32} rx={cardW * 1.5} ry={27} fill="none" stroke="rgba(232,185,106,0.22)" strokeWidth={1} />
-        </Svg>
-      </View>
-      <GestureDetector gesture={gesture}>
-        <View style={{ width, height: cardH + 10, alignItems: 'center' }}>
-          {films.map((film, i) => (
-            <Card key={film.key} film={film} index={i} count={n} pos={pos} cardW={cardW} cardH={cardH} step={step} />
-          ))}
+    <View style={{ width }}>
+      {/* The room light: the centred poster, blurred, fading into the next one. */}
+      {film ? (
+        <View pointerEvents="none" style={[styles.ambient, { width, top: -cardH * 0.35, height: cardH * 1.7 }]}>
+          <Image source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={60} transition={700} />
+          <LinearGradient
+            colors={[ROOM, 'rgba(5,5,5,0)', 'rgba(5,5,5,0)', ROOM]}
+            locations={[0, 0.3, 0.6, 1]}
+            style={StyleSheet.absoluteFill}
+          />
         </View>
-      </GestureDetector>
-    </GestureHandlerRootView>
+      ) : null}
+      <GestureHandlerRootView style={{ width, height: cardH + 24 }}>
+        <GestureDetector gesture={gesture}>
+          <View style={{ width, height: cardH + 24, alignItems: 'center', paddingTop: 8 }}>
+            {films.map((f, i) => (
+              <Card key={f.key} film={f} index={i} count={n} pos={pos} cardW={cardW} cardH={cardH} step={step} />
+            ))}
+          </View>
+        </GestureDetector>
+      </GestureHandlerRootView>
+      {film ? <Details film={film} onOpen={() => open(centre)} /> : <View style={styles.details} />}
+    </View>
+  );
+}
+
+/** The quiet line-up under the centred poster. Fades in fresh for each film. */
+function Details({ film, onOpen }: { film: CarouselFilm; onOpen: () => void }) {
+  const facts = useFilmFacts({ imdbID: film.imdbID, tmdbId: film.tmdbId });
+  const title = film.title ?? facts?.title ?? null;
+  const genres = facts?.genres.length ? facts.genres : film.genres ?? [];
+  const year = facts?.year ?? film.year ?? null;
+  const meta = [year, runtimeText(facts?.runtimeMinutes), genres[0]].filter(Boolean).join('  ·  ');
+  const summary = facts?.summary ?? film.overview ?? null;
+  const moods = moodsFor(genres, facts?.runtimeMinutes, facts?.imdbRating);
+  return (
+    <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={title ? `Open ${title}` : 'Open film'}>
+      <Animated.View key={film.key} entering={FadeIn.duration(320)} style={styles.details}>
+        {title ? <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{title}</Text> : null}
+        {meta ? <Text style={styles.meta} numberOfLines={1}>{meta}</Text> : null}
+        <View style={styles.ratings}>
+          <RatingsRow imdb={facts?.imdbRating} rottenTomatoes={facts?.rottenTomatoes} size="small" />
+        </View>
+        {summary ? <Text style={styles.summary} numberOfLines={2}>{summary}</Text> : null}
+        <MoodPills moods={moods} />
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -189,20 +250,19 @@ function Card({ film, index, count, pos, cardW, cardH, step }: {
   film: CarouselFilm; index: number; count: number; pos: SharedValue<number>; cardW: number; cardH: number; step: number;
 }) {
   const style = useAnimatedStyle(() => {
-    // Distance from the centre, wrapped so the fan loops forever.
+    // Distance from the centre, wrapped so the shelf loops forever.
     let d = index - pos.value;
     d = ((d % count) + count) % count;
     if (d > count / 2) d -= count;
     const a = Math.abs(d);
     return {
       zIndex: Math.round(100 - a * 10),
-      opacity: interpolate(a, [0, 2.2, 3], [1, 0.85, 0], 'clamp'),
+      opacity: interpolate(a, [0, 1.6, 2.2], [1, 1, 0], 'clamp'),
       transform: [
-        { perspective: 900 },
-        { translateX: d * step * interpolate(a, [0, 1, 3], [1, 1, 0.82], 'clamp') },
-        { translateY: interpolate(a, [0, 1, 3], [0, cardH * 0.08, cardH * 0.14], 'clamp') },
-        { rotateY: `${interpolate(d, [-2, -1, 0, 1, 2], [34, 20, 0, -20, -34], 'clamp')}deg` },
-        { scale: interpolate(a, [0, 1, 2, 3], [1, 0.8, 0.68, 0.6], 'clamp') },
+        { perspective: 1000 },
+        { translateX: d * step },
+        { rotateY: `${interpolate(d, [-1.5, -1, 0, 1, 1.5], [14, 10, 0, -10, -14], 'clamp')}deg` },
+        { scale: interpolate(a, [0, 1, 2], [1, 0.84, 0.74], 'clamp') },
       ],
     };
   });
@@ -216,15 +276,15 @@ function Card({ film, index, count, pos, cardW, cardH, step }: {
     let d = index - pos.value;
     d = ((d % count) + count) % count;
     if (d > count / 2) d -= count;
-    return { opacity: interpolate(Math.abs(d), [0, 1, 3], [0, 0.35, 0.7], 'clamp') };
+    return { opacity: interpolate(Math.abs(d), [0, 1, 2], [0, 0.4, 0.7], 'clamp') };
   });
 
   return (
-    <Animated.View style={[styles.card, { width: cardW, height: cardH }, style]}>
+    <Animated.View style={[styles.card, { width: cardW, height: cardH, top: 8 }, style]}>
       <Animated.View style={[styles.glow, { width: cardW, height: cardH }, rim]} />
       <View style={[styles.face, { width: cardW, height: cardH }]}>
         <Image source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={film.key} transition={0} />
-        <LinearGradient colors={['rgba(255,255,255,0.08)', 'rgba(255,255,255,0)']} locations={[0, 0.3]} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={['rgba(255,255,255,0.1)', 'rgba(255,255,255,0)']} locations={[0, 0.3]} style={StyleSheet.absoluteFill} />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, shade]} />
         <Animated.View style={[StyleSheet.absoluteFill, styles.rim, rim]} />
       </View>
@@ -233,11 +293,17 @@ function Card({ film, index, count, pos, cardW, cardH, step }: {
 }
 
 const styles = StyleSheet.create({
-  card: { position: 'absolute', top: 0 },
+  ambient: { position: 'absolute', left: 0, opacity: 0.55 },
+  card: { position: 'absolute' },
   glow: {
-    position: 'absolute', borderRadius: 18, backgroundColor: '#111',
-    shadowColor: colors.warmLight, shadowOpacity: 0.8, shadowRadius: 22, shadowOffset: { width: 0, height: 0 },
+    position: 'absolute', borderRadius: 20, backgroundColor: '#111',
+    shadowColor: '#000', shadowOpacity: 0.7, shadowRadius: 24, shadowOffset: { width: 0, height: 16 },
   },
-  face: { borderRadius: 18, overflow: 'hidden', backgroundColor: '#161616' },
-  rim: { borderRadius: 18, borderWidth: 1.3, borderColor: colors.rim },
+  face: { borderRadius: 20, overflow: 'hidden', backgroundColor: '#161616' },
+  rim: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(255,255,255,0.22)' },
+  details: { minHeight: 168, alignItems: 'center', paddingHorizontal: size.gutter + 8, paddingTop: 14, gap: 7 },
+  title: { ...type.title2, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  meta: { ...type.subheadline, color: colors.textSecondary },
+  ratings: { minHeight: 20, justifyContent: 'center' },
+  summary: { ...type.footnote, color: colors.textSecondary, textAlign: 'center', lineHeight: 18 },
 });
