@@ -8,7 +8,8 @@ import { SearchResults } from './search-results';
 
 /**
  * The Search tab: find a film to open, rate or add to your list. Uses the native iOS search
- * field, which iOS 26 places at the bottom of the screen inside the search tab.
+ * field, pinned under the large title (Search is a regular tab in the bar, not the floating
+ * iOS 26 search tab), and focused when the tab first opens.
  */
 export function SearchScreen() {
   const [query, setQuery] = useState('');
@@ -23,6 +24,8 @@ export function SearchScreen() {
             onCancelButtonPress: () => setQuery(''),
             autoCapitalize: 'none',
             hideWhenScrolling: false,
+            placement: 'stacked',
+            autoFocus: true,
           },
         }}
       />
