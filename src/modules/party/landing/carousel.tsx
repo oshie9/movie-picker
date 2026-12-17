@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
-  FadeIn, interpolate, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, type SharedValue,
+  FadeIn, interpolate, withRepeat, withTiming, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -77,9 +77,10 @@ async function tmdbList(path: string, page: number): Promise<TmdbMovie[]> {
  * (random pages of this week's trending and popular), some all-time greats, and one or two
  * from your watchlist. Your own films fill in if TMDB can't be reached.
  */
-function useCarouselFilms(): CarouselFilm[] {
+function useCarouselFilms(): { films: CarouselFilm[]; loading: boolean } {
   const { entries } = useLog();
   const [pool, setPool] = useState<CarouselFilm[] | null>(null);
+  const [failed, setFailed] = useState(!TMDB_KEY);
 
   useEffect(() => {
     if (!TMDB_KEY) return;
@@ -103,6 +104,7 @@ function useCarouselFilms(): CarouselFilm[] {
           genres: (m.genre_ids ?? []).map((g) => GENRE_NAME.get(g)).filter((g): g is string => !!g),
         });
       }
+      if (!films.length) setFailed(true);
       setPool(shuffle(films).slice(0, POOL));
     });
     return () => { alive = false; };
@@ -124,14 +126,17 @@ function useCarouselFilms(): CarouselFilm[] {
       .map((x) => x.f);
     const out = pool.filter((t) => !picks.some((p) => p.key === t.key)).slice(0, POOL - picks.length);
     picks.forEach((f, i) => out.splice(Math.min(out.length, 1 + i * 6), 0, f));
-    return out;
+    return { films: out, loading: false };
   }
-  // A shuffle of your own films for this visit.
-  return mine
+  // Still fetching: show the placeholder rather than flashing your own films first.
+  if (!failed) return { films: [], loading: true };
+  // Offline: a shuffle of your own films for this visit.
+  const own = mine
     .map((f, i) => ({ f, k: Math.sin((i + 1) * 9301 * fallbackOrder) }))
     .sort((x, y) => x.k - y.k)
     .slice(0, POOL)
     .map((x) => x.f);
+  return { films: own, loading: false };
 }
 
 /**
@@ -158,7 +163,7 @@ export function Carousel({ width, height: maxHeight, films: given, index, onCent
   room?: string;
 }) {
   const own = useCarouselFilms();
-  const films = given ?? own;
+  const films = given ?? own.films;
   const n = films.length;
   const fitH = maxHeight ? maxHeight - DETAILS_H - 24 : Infinity;
   const cardW = Math.round(Math.max(120, Math.min(width * 0.68, 300, fitH / 1.5)));
@@ -253,6 +258,7 @@ export function Carousel({ width, height: maxHeight, films: given, index, onCent
   const gesture = useCompetingGestures(pan, tap);
 
   const film = films[wrap(centre)];
+  if (!n) return <Placeholder width={width} cardW={cardW} cardH={cardH} loading={!given && own.loading} />;
   return (
     <View style={{ width }}>
       {/* The room light: the centred poster, blurred, fading into the next one. */}
@@ -281,6 +287,33 @@ export function Carousel({ width, height: maxHeight, films: given, index, onCent
         </GestureDetector>
       </GestureHandlerRootView>
       {film ? <Details film={film} onOpen={() => open(centre)} /> : <View style={styles.details} />}
+    </View>
+  );
+}
+
+/** Before the films arrive (a soft breathing poster), or when there are none to show (offline, empty log). */
+function Placeholder({ width, cardW, cardH, loading }: { width: number; cardW: number; cardH: number; loading: boolean }) {
+  const pulse = useSharedValue(0.5);
+  useEffect(() => {
+    if (loading) pulse.set(withRepeat(withTiming(1, { duration: 900 }), -1, true));
+  }, [loading, pulse]);
+  const breathe = useAnimatedStyle(() => ({ opacity: loading ? pulse.value : 0.5 }));
+  return (
+    <View style={{ width, alignItems: 'center' }}>
+      <Animated.View style={[styles.skeleton, { width: cardW, height: cardH, marginTop: 8 }, breathe]} />
+      <View style={[styles.details, { justifyContent: 'flex-start' }]}>
+        {loading ? (
+          <>
+            <View style={[styles.bar, { width: cardW * 0.7, height: 20 }]} />
+            <View style={[styles.bar, { width: cardW * 0.45 }]} />
+          </>
+        ) : (
+          <>
+            <Text style={styles.title}>No films to show</Text>
+            <Text style={styles.summary}>Check your connection. You can still start a party.</Text>
+          </>
+        )}
+      </View>
     </View>
   );
 }
@@ -370,5 +403,7 @@ const styles = StyleSheet.create({
   title: { ...type.title2, fontWeight: '700', color: colors.text, textAlign: 'center' },
   meta: { ...type.subheadline, color: colors.textSecondary },
   ratings: { minHeight: 20, justifyContent: 'center' },
+  skeleton: { borderRadius: 20, backgroundColor: colors.surface },
+  bar: { height: 14, borderRadius: 7, backgroundColor: colors.surface },
   summary: { ...type.footnote, color: colors.textSecondary, textAlign: 'center', lineHeight: 18 },
 });
