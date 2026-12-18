@@ -56,13 +56,23 @@ function Discover() {
         contentContainerStyle={{ paddingTop: enabled.has('header') ? 0 : insets.top, paddingBottom: insets.bottom + 80 }}
         contentInsetAdjustmentBehavior="never" scrollEventThrottle={16}
         refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} tintColor={colors.text} progressViewOffset={insets.top} />}>
-        {sections.map((s, i) => (
-          <SectionBoundary key={s.id} id={s.id}>
-            <Animated.View entering={entrance(i)}>
-              <s.component />
-            </Animated.View>
-          </SectionBoundary>
-        ))}
+        {sections.map((s, i) => {
+          // The header floats over a full-bleed section right under it (Pick of the Day's artwork).
+          if (s.id === 'header' && sections[i + 1]?.fullBleed) return null;
+          const Header = sections[i - 1]?.id === 'header' && s.fullBleed ? sections[i - 1].component : null;
+          return (
+            <SectionBoundary key={s.id} id={s.id}>
+              <Animated.View entering={entrance(i)}>
+                <s.component />
+                {Header ? (
+                  <View style={styles.floatingHeader} pointerEvents="box-none">
+                    <SectionBoundary id="header"><Header /></SectionBoundary>
+                  </View>
+                ) : null}
+              </Animated.View>
+            </SectionBoundary>
+          );
+        })}
         {sections.length ? null : <View style={{ height: insets.top }} />}
       </Animated.ScrollView>
     </DiscoverContext.Provider>
@@ -71,4 +81,5 @@ function Discover() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
+  floatingHeader: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 2 },
 });

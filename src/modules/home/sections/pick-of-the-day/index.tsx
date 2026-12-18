@@ -1,50 +1,66 @@
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, interpolate, useAnimatedStyle } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, colors, GlassSurface, imageCache, PressableScale, shadow, size, Skeleton, space, TILE_PRESS_SCALE, type } from '@/design';
+import { Button, colors, GlassSurface, PressableScale, size, Skeleton, space, type } from '@/design';
 import { formatRuntime } from '@/lib/api';
+import { DiscoveryQueueBubble } from '@/modules/find-tonight';
 import { openAddToList, useListsEnabled } from '@/modules/lists';
 
+import { EdgeBlurArt } from '../../edge-blur-art';
 import { Welcome } from '../../hero';
+import { StretchyBackdrop } from '../../stretchy';
 import { filmFacts, imdbIdFor, type FilmFacts } from '../../tmdb';
 import { TitleArt } from '../../title-art';
 import type { FeedFilm } from '../../use-home-feed';
 import { useDiscover } from '../context';
 import { usePickOfTheDay } from './use-pick';
 
-const RADIUS = 28;
-/** How far the blurred art drifts against the scroll, as a share of the card height. */
-const PARALLAX = 0.1;
-const PAD = space.lg;
+export { PickOfTheDayPosterSection } from './poster-card';
 
-function useCardSize() {
-  const { width, height } = useWindowDimensions();
-  const w = width - size.gutter * 2;
-  return { w, h: Math.round(Math.min(w * 0.95, Math.max(300, height * 0.4))) };
-}
+/** Height of the artwork as a share of the screen (the original Tonight hero, PR 85, used 0.62). */
+const ART_SHARE = 0.64;
+/** Where the words start, as a share of the artwork's height: the top part is all artwork. */
+const WORDS_AT = 0.5;
+/** Room the floating SeenIt header needs below the status bar, when there is no artwork under it. */
+const HEADER_ROOM = 88;
 
 /**
- * Pick of the Day: one film chosen for your taste, the same all day. A compact card (about 40% of the
- * screen): the film's poster on the right, casting a shadow; on the left a glass "Pick of the Day"
- * label, the title logo, one quiet line (year · runtime · rating) and the logline under it, all over
- * a soft, tinted blur of the same poster. Warm-white Details and glass Add to List along the bottom.
+ * Pick of the Day, full bleed (Mathieu, 2026-12-18, back to the original Tonight hero): the film's
+ * artwork rises under the status bar and the notch, sharp in the middle and melting into a blur
+ * toward every edge, then sinks into the page. The SeenIt header floats over it (screen.tsx). Over
+ * the lower artwork: a glass "Pick of the Day" label, the title logo, year · runtime · rating, the
+ * logline, warm-white Details and glass Add to List, and under them the large glass Discovery Queue
+ * bubble. Pull down stretches the art; scrolling drifts it at half speed and fades the words.
+ * The earlier poster-right card (PR 90) lives on in poster-card.tsx behind its own switch.
  */
 export function PickOfTheDaySection() {
   const { film, loading } = usePickOfTheDay();
-  const { w, h } = useCardSize();
-  if (!film) return loading ? <View style={styles.wrap}><Skeleton width={w} height={h} radius={RADIUS} /></View> : <Welcome top={-24} />;
-  return <PickCard film={film} w={w} h={h} />;
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const artH = Math.round(height * ART_SHARE);
+  if (film) return <PickHero film={film} artH={artH} />;
+  return (
+    <View>
+      {loading ? (
+        <Skeleton width={width} height={artH} radius={0} />
+      ) : (
+        <Welcome top={insets.top + HEADER_ROOM - 48} />
+      )}
+      <View style={styles.queueAlone}><DiscoveryQueueBubble /></View>
+    </View>
+  );
 }
 
-function PickCard({ film, w, h }: { film: FeedFilm; w: number; h: number }) {
+function PickHero({ film, artH }: { film: FeedFilm; artH: number }) {
   const router = useRouter();
   const { scrollY } = useDiscover();
   const listsOn = useListsEnabled();
+  const { width } = useWindowDimensions();
   const [facts, setFacts] = useState<{ id: number; facts: FilmFacts } | null>(null);
 
   useEffect(() => {
@@ -66,80 +82,72 @@ function PickCard({ film, w, h }: { film: FeedFilm; w: number; h: number }) {
     openAddToList([{ imdbID: id, tmdbId: film.tmdbId, title: film.title, year: film.year, poster: film.poster, backdrop: film.backdrop, genres: film.genres }]);
   };
 
-  // The art drifts a little slower than the page, on the UI thread.
-  const artStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: interpolate(scrollY.value, [-h, 0, h], [-h * PARALLAX, 0, h * PARALLAX], 'clamp') }],
+  // The title block fades and lifts a little as the hero scrolls away, on the UI thread.
+  const wordsStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.value, [0, artH * 0.5], [1, 0], 'clamp'),
+    transform: [{ translateY: interpolate(scrollY.value, [0, artH], [0, -artH * 0.1], 'clamp') }],
   }));
 
-  const posterH = h - PAD * 2 - size.button - space.md;
-  const posterW = Math.round(posterH * (2 / 3));
-  const textW = w - PAD * 3 - posterW;
-  const art = film.poster ?? film.backdrop;
+  const art = film.backdrop ?? film.poster;
+  const key = String(film.tmdbId);
   return (
-    <View style={[styles.wrap, shadow.card]}>
-      <PressableScale onPress={openFilm} haptic="tap" scale={TILE_PRESS_SCALE} style={[styles.card, { width: w, height: h }]}
+    <View style={{ minHeight: artH }}>
+      {/* The artwork: full bleed, under the status bar, fading into the page at the bottom. */}
+      <PressableScale onPress={openFilm} haptic="tap" scale={1} style={[styles.art, { height: artH }]}
         accessibilityRole="button" accessibilityLabel={`Pick of the Day: ${film.title}. Details`}>
-        <Animated.View style={[styles.art, { top: -h * PARALLAX, bottom: -h * PARALLAX }, artStyle]}>
-          {art ? <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={40} cachePolicy={imageCache} transition={300} /> : null}
-        </Animated.View>
-        {/* Tints the blur down so the words read, darker on the left where they sit. */}
-        <LinearGradient colors={['rgba(11,11,13,0.82)', 'rgba(11,11,13,0.55)', 'rgba(11,11,13,0.35)']} locations={[0, 0.55, 1]}
-          start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
-        <LinearGradient colors={['rgba(255,255,255,0.08)', 'rgba(255,255,255,0)']} locations={[0, 0.4]}
-          style={StyleSheet.absoluteFill} pointerEvents="none" />
-
-        <Animated.View key={film.tmdbId} entering={FadeIn.duration(420)} style={styles.body} pointerEvents="box-none">
-          <View style={styles.top} pointerEvents="box-none">
-            <View style={[styles.words, { width: textW }]}>
-              <View style={styles.label}>
-                <GlassSurface style={[StyleSheet.absoluteFill, styles.pill]} intensity={30} />
-                <SymbolView name="sparkles" size={12} weight="bold" tintColor={colors.accent} />
-                <Text style={styles.labelText}>Pick of the Day</Text>
-              </View>
-              <View style={styles.title}>
-                <TitleArt title={film.title} tmdbId={film.tmdbId} maxWidth={textW} maxHeight={56}
-                  textStyle={styles.titleText} />
-              </View>
-              {meta ? <Text style={styles.meta} numberOfLines={1}>{meta}</Text> : null}
-              {f?.logline ? <Text style={styles.logline} numberOfLines={3}>{f.logline}</Text> : null}
-              {film.reason ? <Text style={styles.reason} numberOfLines={1}>{film.reason}</Text> : null}
-            </View>
-            <View style={[styles.posterShadow, shadow.card, { width: posterW, height: posterH }]}>
-              <View style={styles.poster}>
-                {film.poster ? <Image source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy={imageCache} transition={300} /> : null}
-                <LinearGradient colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0)']} locations={[0, 0.3]} style={StyleSheet.absoluteFill} />
-              </View>
-            </View>
-          </View>
-          <View style={styles.buttons}>
-            <Button title="Details" icon="info.circle.fill" variant="primary" flex onPress={openFilm} haptic="press" />
-            {listsOn ? <Button title="Add to List" icon="text.badge.plus" variant="glass" flex onPress={addToList} haptic="tap" /> : null}
-          </View>
-        </Animated.View>
+        <StretchyBackdrop scrollY={scrollY} height={artH}>
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface }]} />
+          {art ? <EdgeBlurArt uri={art} artKey={key} /> : null}
+          {/* Dark at the top keeps the wordmark and status bar readable; the bottom sinks into the page. */}
+          <LinearGradient
+            colors={['rgba(11,11,13,0.6)', 'rgba(11,11,13,0)', 'rgba(11,11,13,0)', 'rgba(11,11,13,0.72)', colors.background]}
+            locations={[0, 0.26, 0.42, 0.78, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+        </StretchyBackdrop>
       </PressableScale>
+
+      <View style={[styles.content, { paddingTop: Math.round(artH * WORDS_AT) }]} pointerEvents="box-none">
+        <Animated.View key={key} entering={FadeIn.duration(420)} style={[styles.words, wordsStyle]} pointerEvents="box-none">
+          <View style={styles.label}>
+            <GlassSurface style={[StyleSheet.absoluteFill, styles.pill]} intensity={30} />
+            <SymbolView name="sparkles" size={12} weight="bold" tintColor={colors.accent} />
+            <Text style={styles.labelText}>Pick of the Day</Text>
+          </View>
+          <PressableScale onPress={openFilm} haptic="tap" style={styles.title} accessibilityRole="button" accessibilityLabel={film.title}>
+            <TitleArt title={film.title} tmdbId={film.tmdbId} maxWidth={Math.min(280, width - size.gutter * 2)} maxHeight={96} />
+          </PressableScale>
+          {meta ? <Text style={styles.meta} numberOfLines={1}>{meta}</Text> : null}
+          {f?.logline ? <Text style={styles.logline} numberOfLines={3}>{f.logline}</Text> : null}
+          {film.reason ? <Text style={styles.reason} numberOfLines={1}>{film.reason}</Text> : null}
+        </Animated.View>
+
+        <View style={styles.buttons}>
+          <Button title="Details" icon="info.circle.fill" variant="primary" flex onPress={openFilm} haptic="press" />
+          {listsOn ? <Button title="Add to List" icon="text.badge.plus" variant="glass" flex onPress={addToList} haptic="tap" /> : null}
+        </View>
+
+        <View style={styles.queue}><DiscoveryQueueBubble /></View>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { marginTop: space.lg, marginHorizontal: size.gutter, borderRadius: RADIUS },
-  card: { borderRadius: RADIUS, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassEdge },
-  art: { position: 'absolute', left: 0, right: 0 },
-  body: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, padding: PAD, justifyContent: 'space-between' },
-  top: { flexDirection: 'row', justifyContent: 'space-between' },
-  words: { justifyContent: 'center' },
+  art: { position: 'absolute', top: 0, left: 0, right: 0 },
+  content: { paddingHorizontal: size.gutter },
+  words: { alignItems: 'center' },
   label: {
-    alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6,
+    flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: 12, height: 28, borderRadius: 14, overflow: 'hidden',
   },
   pill: { borderRadius: 14 },
   labelText: { ...type.footnote, fontWeight: '600', color: colors.text },
-  title: { marginTop: space.md, alignItems: 'flex-start' },
-  titleText: { ...type.title2, fontWeight: '800', textAlign: 'left' },
-  meta: { ...type.footnote, fontWeight: '600', color: colors.metaOnArt, marginTop: space.sm },
-  logline: { ...type.footnote, color: colors.text, opacity: 0.9, marginTop: 6 },
-  reason: { ...type.caption, fontWeight: '500', color: colors.metaOnArt, opacity: 0.8, marginTop: 6 },
-  posterShadow: { borderRadius: 12 },
-  poster: { flex: 1, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassEdge },
-  buttons: { flexDirection: 'row', gap: 10 },
+  title: { marginTop: space.md, alignSelf: 'center' },
+  meta: { ...type.subheadline, fontWeight: '500', color: colors.metaOnArt, marginTop: space.md, textAlign: 'center' },
+  logline: { ...type.subheadline, color: colors.textOnArt, marginTop: space.sm, textAlign: 'center', paddingHorizontal: space.sm },
+  reason: { ...type.caption, fontWeight: '500', color: colors.metaOnArt, opacity: 0.8, marginTop: 6, textAlign: 'center' },
+  buttons: { flexDirection: 'row', gap: 10, marginTop: space.lg },
+  queue: { marginTop: space.lg },
+  queueAlone: { marginTop: space.lg, paddingHorizontal: size.gutter },
 });
