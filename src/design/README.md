@@ -12,6 +12,7 @@ colours, springs or haptics.
 | `haptics` | `select` (pills, menus, steps), `tap` (open something), `press` (button), `commit`, `thud`, `success`, `warning`. |
 | `PressableScale` | Anything tappable: spring squeeze to 0.96 + haptic. |
 | `Button`, `IconButton` | Pills, 50pt: `primary` (warm white), `accent` (amber, the one big go), `secondary`, `onArt`, `glass`, `plain`. Round glass icon button. |
+| `ActionTile` | Contact-card style action: icon over a short label in a 58pt rounded tile; several share a row (film page Watched / Watchlist / Where to Watch / heart). Icon-only = square. |
 | `GlassSurface` | Frosted dark glass with hairline edge. |
 | `ListGroup`, `ListRow` | iOS inset-grouped lists and rows (search results, settings, setup). |
 | `SectionHeader` | Row titles with eyebrow and amber See All. |

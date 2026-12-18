@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedRef, useScrollOffset } from 'react-native-reanimated';
 
-import { Button, colors, IconButton, PressableScale, radius, RatingsRow, space, type } from '@/design';
+import { ActionTile, colors, PressableScale, radius, RatingsRow, space, type } from '@/design';
 import { formatRuntime, getFilm } from '@/lib/api';
 import { useLog, viewingsOf } from '@/lib/store';
 import type { FilmDetails } from '@/lib/types';
@@ -13,6 +13,7 @@ import { CastRow } from '@/modules/film-cast';
 import { RatingCard } from '@/modules/film-rating';
 import { StillsGallery } from '@/modules/film-stills';
 import { TrailerPill } from '@/modules/film-trailer';
+import { WhereToWatchTile } from '@/modules/film-where-to-watch';
 import { MoreLikeThis, StretchyBackdrop, TitleArt } from '@/modules/home';
 import { ReviewSection } from '@/modules/reviews';
 
@@ -97,13 +98,13 @@ function FilmBody({ film }: { film: FilmDetails }) {
         ) : null}
 
         <View style={styles.actions}>
-          <Button title="Watched" icon={watched ? 'checkmark' : 'eye'} variant={watched ? 'primary' : 'secondary'} flex
-            onPress={toggleWatched} haptic={watched ? 'press' : 'success'} />
-          <Button title="Watchlist" icon={onList ? 'checkmark' : 'plus'} variant="secondary" flex
-            onPress={toggleWatchlist} haptic={onList ? 'press' : 'success'} />
-          <IconButton icon={entry?.favorite ? 'heart.fill' : 'heart'} glass={false} size={50}
-            tint={entry?.favorite ? colors.love : colors.text} selected={!!entry?.favorite}
-            accessibilityLabel="Favorite" onPress={() => update(film, { favorite: !entry?.favorite })} />
+          <ActionTile title="Watched" icon={watched ? 'checkmark' : 'eye'} active={watched}
+            onPress={toggleWatched} haptic={watched ? 'press' : 'success'} selected={watched} />
+          <ActionTile title="Watchlist" icon={onList ? 'checkmark' : 'plus'}
+            onPress={toggleWatchlist} haptic={onList ? 'press' : 'success'} selected={onList} />
+          <WhereToWatchTile imdbID={film.imdbID} title={film.title} />
+          <ActionTile icon={entry?.favorite ? 'heart.fill' : 'heart'} tint={entry?.favorite ? colors.love : colors.text}
+            selected={!!entry?.favorite} accessibilityLabel="Favorite" onPress={() => update(film, { favorite: !entry?.favorite })} />
         </View>
         {entry && watched ? <Rewatch count={viewingsOf(entry).length} onPress={() => addViewing(film)} /> : null}
 
@@ -155,7 +156,7 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: space.xl },
   label: { ...type.eyebrow, marginTop: 18 },
   logline: { ...type.callout, lineHeight: 23, color: colors.textOnArt, marginTop: 6 },
-  actions: { flexDirection: 'row', gap: 10, marginTop: 18 },
+  actions: { flexDirection: 'row', gap: 8, marginTop: 18 },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: space.lg },
   fact: { width: '48%', flexGrow: 1, backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: space.md, paddingHorizontal: 14 },
   factValue: { ...type.subheadline, fontWeight: '600', color: colors.text },

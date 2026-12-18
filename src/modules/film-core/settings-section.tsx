@@ -6,6 +6,7 @@ import { setFilmPageSetting, useFilmPageSettings, type FilmPageSettings } from '
 
 const ROWS: { key: keyof FilmPageSettings; label: string; hint?: string }[] = [
   { key: 'trailer', label: 'Trailer Button' },
+  { key: 'whereToWatch', label: 'Where to Watch', hint: 'Streaming, rent and buy options for your region' },
   { key: 'castCrew', label: 'Cast & Crew' },
   { key: 'stills', label: 'Stills Gallery' },
   { key: 'slideToRate', label: 'Slide to Rate', hint: 'Drag across the stars. Tapping always works.' },
