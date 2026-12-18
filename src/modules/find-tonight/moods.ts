@@ -3,10 +3,11 @@ import type { SFSymbol } from 'expo-symbols';
 import type { Tone } from '@/modules/recs';
 
 /**
- * The eight moods. Each one is TMDB genres to look in (and ones that never fit), plus the recs
+ * The ten moods. Each one is TMDB genres to look in (and ones that never fit), plus the recs
  * engine's tone tags (recs/tones.ts) that a film's keywords should carry to really feel that way.
+ * Pick up to two to blend them (blendMoods).
  */
-export type MoodId = 'cozy' | 'tense' | 'laugh' | 'cry' | 'mind' | 'epic' | 'feelgood' | 'scary';
+export type MoodId = 'cozy' | 'feelgood' | 'funny' | 'romantic' | 'tense' | 'scary' | 'mind' | 'epic' | 'weird' | 'dark';
 export type TimeId = 'short' | 'two' | 'any';
 export type SourceId = 'anything' | 'watchlist' | 'rewatch';
 
@@ -14,7 +15,7 @@ export type Mood = {
   id: MoodId;
   label: string;
   icon: SFSymbol;
-  /** The chip's light when chosen. */
+  /** The pill's own light when chosen. */
   tint: string;
   /** Genres that fit (TMDB names). The first one is the strongest. */
   genres: string[];
@@ -27,29 +28,41 @@ export type Mood = {
   phrase: string;
 };
 
+export const MAX_MOODS = 2;
+
 export const MOODS: Mood[] = [
-  { id: 'cozy', label: 'Cozy', icon: 'cup.and.saucer.fill', tint: '#F5B83D', genres: ['Comedy', 'Romance', 'Family', 'Animation'], avoid: ['Horror', 'War', 'Thriller', 'Crime'], tones: ['heartfelt', 'playful', 'romantic'], clash: ['dark', 'eerie', 'tense'], phrase: 'A warm one for the sofa' },
-  { id: 'tense', label: 'Tense', icon: 'bolt.fill', tint: '#FF6B5A', genres: ['Thriller', 'Crime', 'Mystery'], avoid: ['Family', 'Animation', 'Comedy'], tones: ['tense', 'dark'], clash: ['playful'], phrase: 'Edge-of-your-seat tension' },
-  { id: 'laugh', label: 'Laugh', icon: 'face.smiling.inverse', tint: '#FFD60A', genres: ['Comedy'], avoid: ['Horror', 'War'], tones: ['playful'], clash: ['dark', 'eerie', 'slow'], phrase: 'Built for big laughs' },
-  { id: 'cry', label: 'Cry', icon: 'drop.fill', tint: '#64D2FF', genres: ['Drama', 'Romance', 'War'], avoid: ['Horror', 'Comedy', 'Animation'], tones: ['heartfelt', 'slow', 'romantic'], clash: ['playful'], phrase: 'Bring tissues' },
-  { id: 'mind', label: 'Mind-bending', icon: 'brain.head.profile', tint: '#BF5AF2', genres: ['Science Fiction', 'Mystery', 'Thriller'], avoid: ['Family', 'Animation', 'Romance'], tones: ['cerebral'], clash: ['playful'], phrase: 'Twisty, big ideas' },
-  { id: 'epic', label: 'Epic', icon: 'mountain.2.fill', tint: '#FF9F0A', genres: ['Adventure', 'War', 'History', 'Fantasy', 'Action'], avoid: ['Horror', 'Documentary'], tones: ['epic'], clash: [], phrase: 'Big-screen scale' },
-  { id: 'feelgood', label: 'Feel-good', icon: 'sun.max.fill', tint: '#FFD479', genres: ['Comedy', 'Family', 'Music', 'Romance', 'Animation'], avoid: ['Horror', 'War', 'Thriller', 'Crime'], tones: ['heartfelt', 'playful'], clash: ['dark', 'eerie', 'tense'], phrase: 'Leaves you smiling' },
+  { id: 'cozy', label: 'Cozy', icon: 'cup.and.saucer.fill', tint: '#FF9F5A', genres: ['Family', 'Comedy', 'Animation', 'Romance'], avoid: ['Horror', 'War', 'Thriller', 'Crime'], tones: ['heartfelt', 'playful', 'romantic'], clash: ['dark', 'eerie', 'tense'], phrase: 'A warm one for the sofa' },
+  { id: 'feelgood', label: 'Feel-good', icon: 'sun.max.fill', tint: '#FFD60A', genres: ['Comedy', 'Music', 'Family', 'Romance', 'Animation'], avoid: ['Horror', 'War', 'Thriller', 'Crime'], tones: ['heartfelt', 'playful'], clash: ['dark', 'eerie', 'tense'], phrase: 'Leaves you smiling' },
+  { id: 'funny', label: 'Funny', icon: 'face.smiling.inverse', tint: '#30D158', genres: ['Comedy'], avoid: ['Horror', 'War'], tones: ['playful'], clash: ['dark', 'eerie', 'slow'], phrase: 'Built for big laughs' },
+  { id: 'romantic', label: 'Romantic', icon: 'heart.fill', tint: '#FF6FA8', genres: ['Romance', 'Drama', 'Comedy'], avoid: ['Horror', 'War'], tones: ['romantic', 'heartfelt'], clash: ['eerie'], phrase: 'Hearts on sleeves' },
+  { id: 'tense', label: 'Tense', icon: 'bolt.fill', tint: '#5E5CE6', genres: ['Thriller', 'Crime', 'Mystery'], avoid: ['Family', 'Animation', 'Comedy'], tones: ['tense', 'dark'], clash: ['playful'], phrase: 'Edge-of-your-seat tension' },
   { id: 'scary', label: 'Scary', icon: 'eye.fill', tint: '#FF453A', genres: ['Horror'], avoid: ['Family', 'Animation'], tones: ['eerie', 'dark'], clash: ['playful', 'heartfelt'], phrase: 'Lights off for this one' },
+  { id: 'mind', label: 'Mind-bending', icon: 'brain.head.profile', tint: '#BF5AF2', genres: ['Science Fiction', 'Mystery', 'Thriller'], avoid: ['Family', 'Animation', 'Romance'], tones: ['cerebral'], clash: ['playful'], phrase: 'Twisty, big ideas' },
+  { id: 'epic', label: 'Epic', icon: 'mountain.2.fill', tint: '#64D2FF', genres: ['Adventure', 'War', 'History', 'Fantasy', 'Action'], avoid: ['Horror', 'Documentary'], tones: ['epic'], clash: [], phrase: 'Big-screen scale' },
+  { id: 'weird', label: 'Weird', icon: 'hurricane', tint: '#2EE6A8', genres: ['Fantasy', 'Science Fiction', 'Comedy', 'Mystery'], avoid: ['Family', 'Documentary'], tones: ['cerebral', 'playful'], clash: [], phrase: 'Delightfully strange' },
+  { id: 'dark', label: 'Dark', icon: 'moon.fill', tint: '#C9C6E0', genres: ['Crime', 'Drama', 'Thriller'], avoid: ['Family', 'Animation', 'Comedy', 'Music'], tones: ['dark', 'slow'], clash: ['playful', 'heartfelt'], phrase: 'Bleak, bold and gripping' },
 ];
 
 export const moodById = (id: MoodId | null) => MOODS.find((m) => m.id === id) ?? null;
+export const moodsByIds = (ids: MoodId[]) => ids.map(moodById).filter((m): m is Mood => !!m);
+export const isMoodId = (id: unknown): id is MoodId => MOODS.some((m) => m.id === id);
+
+/** A mood's genres and tones with whatever the other mood wants taken off its avoid / clash lists (Funny + Scary keeps horror comedies). */
+export function relaxFor(m: Mood, other: Mood | null): Mood {
+  if (!other) return m;
+  return { ...m, avoid: m.avoid.filter((g) => !other.genres.includes(g)), clash: m.clash.filter((t) => !other.tones.includes(t)) };
+}
 
 export const TIMES: { id: TimeId; label: string; icon: SFSymbol }[] = [
+  { id: 'any', label: 'Any length', icon: 'infinity' },
   { id: 'short', label: 'Under 90', icon: 'hare.fill' },
   { id: 'two', label: '~2 hrs', icon: 'clock.fill' },
-  { id: 'any', label: 'Any', icon: 'infinity' },
 ];
 
 export const SOURCES: { id: SourceId; label: string; icon: SFSymbol }[] = [
   { id: 'anything', label: 'Anything', icon: 'sparkles' },
   { id: 'watchlist', label: 'My Watchlist', icon: 'bookmark.fill' },
-  { id: 'rewatch', label: 'Rewatch Something I Loved', icon: 'arrow.counterclockwise' },
+  { id: 'rewatch', label: 'Rewatch', icon: 'arrow.counterclockwise' },
 ];
 
 /** TMDB's movie genre ids (stable for years). */

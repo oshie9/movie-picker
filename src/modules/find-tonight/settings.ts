@@ -1,10 +1,10 @@
 import Storage from 'expo-sqlite/kv-store';
 import { useSyncExternalStore } from 'react';
 
-import type { MoodId, SourceId, TimeId } from './moods';
+import { isMoodId, MAX_MOODS, type MoodId, type SourceId, type TimeId } from './moods';
 
 /**
- * Settings > Find Tonight, plus the last mood / time / source you chose (so the next open starts there).
+ * Settings > Discovery Queue, plus the last mood(s) / time / source you chose (so the next open starts there).
  * Both keys are backed up by Sync (BACKED_UP_KEYS).
  */
 export type FindTonightSettings = {
@@ -42,10 +42,22 @@ export function setFindTonightSetting(key: keyof FindTonightSettings, on: boolea
   listeners.forEach((fn) => fn());
 }
 
-export type LastChoice = { mood: MoodId | null; time: TimeId; source: SourceId };
-const LAST_DEFAULT: LastChoice = { mood: null, time: 'any', source: 'anything' };
+export type LastChoice = { moods: MoodId[]; time: TimeId; source: SourceId };
+const LAST_DEFAULT: LastChoice = { moods: [], time: 'any', source: 'anything' };
 
-export const lastChoice = (): LastChoice => read(FIND_TONIGHT_LAST_KEY, LAST_DEFAULT);
+/**
+ * The last choice. Older saves (Find Tonight's first version) kept one `mood`, and some of its ids
+ * ('laugh', 'cry') are gone: those are mapped or dropped, never trusted.
+ */
+export function lastChoice(): LastChoice {
+  const raw = read<Partial<LastChoice> & { mood?: string | null }>(FIND_TONIGHT_LAST_KEY, {});
+  const legacy: Record<string, MoodId> = { laugh: 'funny', cry: 'romantic' };
+  const list: unknown[] = Array.isArray(raw.moods) ? raw.moods : raw.mood ? [legacy[raw.mood] ?? raw.mood] : [];
+  const moods = [...new Set(list.filter(isMoodId))].slice(0, MAX_MOODS);
+  const time = raw.time === 'short' || raw.time === 'two' || raw.time === 'any' ? raw.time : LAST_DEFAULT.time;
+  const source = raw.source === 'watchlist' || raw.source === 'rewatch' || raw.source === 'anything' ? raw.source : LAST_DEFAULT.source;
+  return { moods, time, source };
+}
 
 export function saveLastChoice(c: LastChoice) {
   try { Storage.setItemSync(FIND_TONIGHT_LAST_KEY, JSON.stringify(c)); } catch { /* not important */ }
