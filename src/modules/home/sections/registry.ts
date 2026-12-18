@@ -10,7 +10,7 @@ import { DiscoverHeader } from './header';
 import { MadeForYouSection } from './made-for-you';
 import { MoodsSection } from './moods';
 import { MoreToExploreSection } from './more-to-explore';
-import { PickOfTheDaySection } from './pick-of-the-day';
+import { PickOfTheDayPosterSection, PickOfTheDaySection } from './pick-of-the-day';
 
 export type DiscoverSection = {
   id: string;
@@ -19,6 +19,8 @@ export type DiscoverSection = {
   component: ComponentType;
   /** On when the person hasn't touched its switch. */
   defaultOn: boolean;
+  /** Draws its own artwork up under the status bar; the SeenIt header then floats over it (screen.tsx). */
+  fullBleed?: boolean;
 };
 
 /**
@@ -28,9 +30,13 @@ export type DiscoverSection = {
 export const DISCOVER_SECTIONS: DiscoverSection[] = [
   { id: 'header', title: 'SeenIt Header', component: DiscoverHeader, defaultOn: true },
   { id: 'moods', title: 'Mood Row', component: MoodsSection, defaultOn: false },
-  { id: 'pick-of-the-day', title: 'Pick of the Day', component: PickOfTheDaySection, defaultOn: true },
+  // Full-bleed artwork hero with the Discovery Queue bubble inside it (2026-12-18).
+  { id: 'pick-of-the-day', title: 'Pick of the Day', component: PickOfTheDaySection, defaultOn: true, fullBleed: true },
+  // The PR 90 poster-right card. Off by default: the hero above replaced it.
+  { id: 'pick-of-the-day-poster', title: 'Pick of the Day (Poster Card)', component: PickOfTheDayPosterSection, defaultOn: false },
   // Its own module (src/modules/find-tonight); Settings > Discovery Queue can also hide it everywhere.
-  { id: 'find-tonight', title: 'Discovery Queue', component: FindTonightCard, defaultOn: true },
+  // Off by default: the Discovery Queue bubble now lives inside Pick of the Day.
+  { id: 'find-tonight', title: 'Discovery Queue Card', component: FindTonightCard, defaultOn: false },
   { id: 'made-for-you', title: 'Made for You', component: MadeForYouSection, defaultOn: true },
   { id: 'curated-lists', title: 'Curated Lists', component: CuratedListsSection, defaultOn: true },
   { id: 'decades', title: 'Explore by Decade', component: DecadesSection, defaultOn: true },
