@@ -44,3 +44,11 @@ Uses the shared account (`@/lib/account`), party data (`@/lib/party`) and Supaba
 Each scrolling page uses the shared `StretchyHeader` so pulling down grows the artwork instead of showing a hard edge.
 
 Change files here freely. Do not edit other pages from this module.
+
+## Solo ("Just me")
+`local/solo/`: Who's watching? has Just Me / With Others. Solo uses the same setup, swipes the deck with
+no hand-off, then `bracket.ts` seeds the keepers (loved first, then deck order = taste rank, max 16,
+odd round = top seed bye) and `head-to-head.tsx` plays it: tap or swipe toward a poster, round title
+cards, the Final as two Wallet passes with Lock It In, then the Spotlight. Saved in the session
+(`game.bracket`, phase `bracket`) and locked like a party. 0 kept = `solo-empty.tsx`, 1 kept = Spotlight.
+Switch: Settings › Party › Head-to-Head Finals (`soloBracket`; off = the usual ranked results).

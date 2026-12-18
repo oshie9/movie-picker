@@ -1,6 +1,7 @@
 import Storage from 'expo-sqlite/kv-store';
 
 import type { Choice, DeckFilm } from '../swipe-deck';
+import type { Bracket } from './solo/bracket';
 
 /**
  * The party in progress, saved on every swipe (key `party:local-session`), so leaving the screen
@@ -14,10 +15,14 @@ export type Game = {
   orders: DeckFilm[][];
   /** choices[player][filmKey] */
   choices: Record<string, Choice>[];
+  /** "Just me" games only. */
+  solo?: boolean;
+  /** Solo head-to-head, once the swipe round is done. */
+  bracket?: Bracket;
 };
 
 /** Where a saved party picks up again. Setup, loading and the reveal are never saved. */
-export type SavedPhase = { kind: 'handoff'; player: number } | { kind: 'swipe'; player: number } | { kind: 'results' };
+export type SavedPhase = { kind: 'handoff'; player: number } | { kind: 'swipe'; player: number } | { kind: 'results' } | { kind: 'bracket' };
 
 export type Session = { game: Game; phase: SavedPhase; savedAt: number };
 
