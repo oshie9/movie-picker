@@ -11,6 +11,7 @@ import Svg, { Defs, Ellipse, LinearGradient as SvgGradient, RadialGradient, Rect
 
 import { colors, haptics, imageCache } from '@/design';
 import { getFilm } from '@/lib/api';
+import { openWhereToWatch } from '@/modules/film-where-to-watch';
 import { useLog } from '@/lib/store';
 
 import type { DeckFilm } from '../swipe-deck';
@@ -173,6 +174,7 @@ export function Reveal({ winner }: { winner: Winner }) {
 
   const whereToWatch = async () => {
     haptics.select();
+    if (openWhereToWatch({ imdbID, tmdbId: film.tmdbId ?? null, title: film.title })) return;
     const id = await tmdbIdOf(film);
     const url = id
       ? `https://www.themoviedb.org/movie/${id}/watch`

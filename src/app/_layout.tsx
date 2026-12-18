@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { colors } from '@/constants/theme';
 import { AccountProvider } from '@/lib/account';
 import { LogProvider } from '@/lib/store';
+import { WhereToWatchHost } from '@/modules/film-where-to-watch';
 import { AddToListHost } from '@/modules/lists';
 import { CloudBackup } from '@/modules/sync';
 
@@ -56,6 +57,7 @@ export default function RootLayout() {
           <Stack.Screen name="review/[id]" options={{ presentation: 'fullScreenModal', headerShown: false }} />
         </Stack>
         <AddToListHost />
+        <WhereToWatchHost />
         </AccountProvider>
       </LogProvider>
     </ThemeProvider>

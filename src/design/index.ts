@@ -9,6 +9,7 @@ export { haptics, type HapticKind } from './haptics';
 export { PressableScale } from './pressable-scale';
 export { GlassSurface } from './glass';
 export { Button, IconButton, type ButtonVariant } from './button';
+export { ACTION_TILE_HEIGHT, ActionTile } from './action-tile';
 export { ListGroup, ListRow } from './list';
 export { SectionHeader } from './section-header';
 export { AmbientGlow } from './ambient-glow';

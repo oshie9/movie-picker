@@ -5,5 +5,5 @@
 export { filmExtras, imdbIdFor, savedExtras, tmdb, TMDB_IMG, type FilmExtras, type Person, type Still, type Trailer } from './tmdb';
 export { useFilmExtras } from './use-film-extras';
 export { withSafety } from './safe';
-export { setFilmPageSetting, useFilmPageSettings, type FilmPageSettings } from './settings';
+export { getFilmPageSettings, setFilmPageSetting, useFilmPageSettings, type FilmPageSettings } from './settings';
 export { FilmPageSettingsSection } from './settings-section';

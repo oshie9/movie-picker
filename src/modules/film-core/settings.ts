@@ -18,10 +18,12 @@ export type FilmPageSettings = {
   ratingEffects: boolean;
   /** "Rate the details" sliders that blend into the stars. */
   ratingDetails: boolean;
+  /** "Where to Watch" tile beside Watched and Watchlist, and its sheet. */
+  whereToWatch: boolean;
 };
 
 export const DEFAULT_FILM_PAGE_SETTINGS: FilmPageSettings = {
-  trailer: true, castCrew: true, stills: true, slideToRate: true, slideHaptics: true, ratingEffects: true, ratingDetails: true,
+  trailer: true, castCrew: true, stills: true, slideToRate: true, slideHaptics: true, ratingEffects: true, ratingDetails: true, whereToWatch: true,
 };
 
 const KEY = 'film-page:settings:v1';
@@ -43,6 +45,11 @@ export function setFilmPageSetting<K extends keyof FilmPageSettings>(key: K, val
   current = { ...current, [key]: value };
   try { Storage.setItemSync(KEY, JSON.stringify(current)); } catch { /* keep in memory */ }
   listeners.forEach((fn) => fn());
+}
+
+/** The current switches, outside React (for imperative openers). */
+export function getFilmPageSettings() {
+  return current;
 }
 
 export function useFilmPageSettings() {

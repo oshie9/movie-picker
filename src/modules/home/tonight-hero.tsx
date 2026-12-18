@@ -8,6 +8,7 @@ import { Button, colors, PressableScale, space, type } from '@/design';
 import { formatRuntime, getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
 import type { FilmDetails } from '@/lib/types';
+import { openWhereToWatch } from '@/modules/film-where-to-watch';
 import { openAddToList, useListsEnabled } from '@/modules/lists';
 
 import { EdgeBlurArt } from './edge-blur-art';
@@ -22,7 +23,7 @@ export const TONIGHT_SHARE = 0.62;
 /**
  * Tonight's pick, full bleed under the status bar: a sharp backdrop that melts into a blurred copy
  * of itself toward every edge, then the title, one quiet line (year · runtime · rating) and two
- * buttons: a warm-white Watch Tonight pill (film page) and a glass Add to List.
+ * buttons: a warm-white Watch Tonight pill (Where to Watch sheet) and a glass Add to List.
  * Pulling down stretches the art; scrolling up drifts it at half speed and fades the words out.
  */
 export function TonightHero({ film, scrollY }: { film: HeroFilm; scrollY: SharedValue<number> }) {
@@ -55,6 +56,10 @@ export function TonightHero({ film, scrollY }: { film: HeroFilm; scrollY: Shared
   const openFilm = async () => {
     const id = imdbID ?? (film.tmdbId != null ? await imdbIdFor(film.tmdbId) : null);
     if (id) router.push({ pathname: '/film/[id]', params: { id } });
+  };
+  // Watch Tonight opens the Where to Watch sheet (film page when that is switched off).
+  const watchTonight = () => {
+    if (!openWhereToWatch({ imdbID, tmdbId: film.tmdbId ?? null, title: film.title })) openFilm();
   };
   const addToList = async () => {
     const id = imdbID ?? (film.tmdbId != null ? await imdbIdFor(film.tmdbId) : null);
@@ -99,7 +104,7 @@ export function TonightHero({ film, scrollY }: { film: HeroFilm; scrollY: Shared
         </PressableScale>
         {meta ? <Text style={styles.meta} numberOfLines={1}>{meta}</Text> : null}
         <View style={styles.buttons}>
-          <Button title="Watch Tonight" icon="play.tv.fill" variant="primary" flex onPress={openFilm} haptic="press" />
+          <Button title="Watch Tonight" icon="play.tv.fill" variant="primary" flex onPress={watchTonight} haptic="press" />
           {listsOn ? (
             <Button title="Add to List" icon="text.badge.plus" variant="glass" flex onPress={addToList} haptic="tap" />
           ) : entry?.status === 'watched' ? (
