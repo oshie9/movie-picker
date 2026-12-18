@@ -58,6 +58,8 @@ export type DeckOptions = {
   /** TMDB genre names. Empty means any genre. */
   genres: string[];
   includeRewatches: boolean;
+  /** Your watchlist films join the deck (default true). */
+  includeWatchlist?: boolean;
   /** Longest film allowed, in minutes. Null = no limit. */
   maxMinutes: number | null;
   wildcard: boolean;
@@ -179,7 +181,12 @@ export async function buildLocalDeck(entries: LogEntry[], options: DeckOptions):
 
   // 1. Watchlist (and, with rewatches on, your best-rated films).
   const own: DeckFilm[] = [];
-  for (const e of shuffle(entries.filter((x) => x.status === 'watchlist' && genreOk(x.genres) && timeOk(x.runtimeMinutes)))) {
+  // Watchlist off: leave those films out entirely, so recs and fill can't slip them back in either.
+  const watchlist = options.includeWatchlist === false ? [] : entries;
+  if (options.includeWatchlist === false) {
+    entries.filter((x) => x.status === 'watchlist').forEach((x) => used.add(filmKey(x.title, x.year)));
+  }
+  for (const e of shuffle(watchlist.filter((x) => x.status === 'watchlist' && genreOk(x.genres) && timeOk(x.runtimeMinutes)))) {
     take(fromLog(e, 'On your watchlist'), own);
   }
   if (includeRewatches) {

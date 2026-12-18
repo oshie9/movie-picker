@@ -197,3 +197,50 @@ const pill = StyleSheet.create({
   label: { fontSize: 17, fontWeight: '600', color: colors.onPrimary, letterSpacing: -0.2 },
   hint: { fontSize: 13, color: colors.textTertiary },
 });
+
+/**
+ * The tap-to-commit version of HoldPill ("Lock It"): the same warm-white pill, no hold. Pressing it
+ * gives a light tick and sinks it a touch while its warm glow comes up; letting go thuds, flashes the
+ * glow gold and commits once. Calm, overdamped motion only (no bounce).
+ */
+export function LockPill({ label = 'Lock It', onPress, disabled }: { label?: string; onPress: () => void; disabled?: boolean }) {
+  const [press] = useState(() => new Animated.Value(0));
+  const [flash] = useState(() => new Animated.Value(0));
+  const done = useRef(false);
+  const calm = { useNativeDriver: true, damping: 30, stiffness: 300, overshootClamping: true } as const;
+
+  const down = () => {
+    if (done.current || disabled) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Animated.spring(press, { toValue: 1, ...calm }).start();
+  };
+  const up = () => Animated.spring(press, { toValue: 0, ...calm }).start();
+  const fire = () => {
+    if (done.current || disabled) return;
+    done.current = true;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    setTimeout(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success), 120);
+    Animated.timing(flash, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    onPress();
+  };
+
+  const scale = press.interpolate({ inputRange: [0, 1], outputRange: [1, 0.95] });
+  const glow = Animated.add(press.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0.7] }), flash.interpolate({ inputRange: [0, 1], outputRange: [0, 0.3] }));
+  const gold = flash.interpolate({ inputRange: [0, 1], outputRange: [0, 1] });
+
+  return (
+    <View style={pill.wrap}>
+      <Pressable onPressIn={down} onPressOut={up} onPress={fire} disabled={disabled} accessibilityRole="button"
+        accessibilityLabel={label} style={{ alignSelf: 'stretch' }}>
+        <Animated.View style={[pill.button, { transform: [{ scale }] }]}>
+          <Animated.View style={[pill.glow, { opacity: glow }]} />
+          <View style={pill.face}>
+            <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.gold, opacity: gold }]} />
+            <SymbolView name="lock.fill" size={17} weight="semibold" tintColor={colors.onPrimary} />
+            <Text style={pill.label}>{label}</Text>
+          </View>
+        </Animated.View>
+      </Pressable>
+    </View>
+  );
+}

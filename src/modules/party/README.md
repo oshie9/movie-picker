@@ -52,3 +52,9 @@ odd round = top seed bye) and `head-to-head.tsx` plays it: tap or swipe toward a
 cards, the Final as two Wallet passes with Lock It In, then the Spotlight. Saved in the session
 (`game.bracket`, phase `bracket`) and locked like a party. 0 kept = `solo-empty.tsx`, 1 kept = Spotlight.
 Switch: Settings › Party › Head-to-Head Finals (`soloBracket`; off = the usual ranked results).
+
+## Pick rework (tab renamed "Pick")
+- Landing: "Start Picking" lit glass pill under the shelf opens `/pass-the-phone` setup.
+- `includeWatchlist` setting (setup last step + Settings > Party): off leaves watchlist films out of the deck entirely.
+- Solo final: the last two as full posters side by side (lean/tap to choose, warm rim), `LockPill` "Lock It" (tap, light tick on press, heavy + success on release). Group results use `LockPill` too; `HoldPill` stays exported, unused.
+- Spotlight: poster + facts centred with an overhead beam; meta (year · runtime · rating · IMDb), 2-line logline, "View Film ›", compact Where to Watch / Add to List row, Log It Later moved to a top-right clock.

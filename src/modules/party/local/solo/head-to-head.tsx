@@ -1,7 +1,6 @@
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import {
   GestureDetector, GestureHandlerRootView, useExclusiveGestures, useLongPressGesture, usePanGesture, useTapGesture,
@@ -16,7 +15,7 @@ import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { AmbientGlow, colors, easeOut, GlassSurface, haptics, IconButton, imageCache, prefetchImages, radius, space, spring, type } from '@/design';
 
 import { DetailsSheet, type DeckFilm } from '../../swipe-deck';
-import { HoldPill } from '../hold-button';
+import { LockPill } from '../hold-button';
 import { advance, byeOf, canUndo, championOf, currentMatch, roundName, undo, type Bracket } from './bracket';
 
 const GAP = 14;
@@ -33,8 +32,8 @@ type Props = {
 
 /**
  * Solo head-to-head: two posters, tap or swipe toward the one you'd rather watch. Winners go through,
- * rounds announce themselves (Quarter-finals, Semi-finals), and the final is two Wallet passes with a
- * hold to lock it in. All motion is calm (spring.calm, ease-out): no bounce.
+ * rounds announce themselves (Quarter-finals, Semi-finals), and the final is the last two posters side
+ * by side with a Lock It button. All motion is calm (spring.calm, ease-out): no bounce.
  */
 export function HeadToHead({ bracket, films, onChange, onChampion }: Props) {
   const insets = useSafeAreaInsets();
@@ -300,7 +299,8 @@ function Hint() {
 }
 
 // ---------------------------------------------------------------------------
-// The final: two Wallet passes, tap one, hold to lock it in
+// The final: the last two as full posters side by side. Lean or tap to choose, then Lock It.
+// (The old Wallet-pass final is gone; Match and this share the same poster, rim and lighting.)
 // ---------------------------------------------------------------------------
 
 function Final({ top, bottom, onInfo, onLight, onLock }: {
@@ -311,30 +311,60 @@ function Final({ top, bottom, onInfo, onLight, onLock }: {
 }) {
   const { width } = useWindowDimensions();
   const reduced = useReducedMotion();
-  const [chosen, setChosen] = useState<0 | 1 | null>(null);
-  const cardW = width - 2 * space.lg;
-  const cardH = Math.round(cardW * 0.58);
-  const sel = useSharedValue(-1);
+  const [box, setBox] = useState(0);
+  const [chosen, setChosen] = useState<-1 | 1 | null>(null);
+  const posterW = Math.floor((width - 2 * space.lg - GAP) / 2);
+  const posterH = Math.min(Math.round(posterW * 1.5), Math.max(0, box - 120));
+  const w = Math.round(posterH / 1.5);
+  const threshold = width * 0.2;
+
+  const drag = useSharedValue(0);
+  /** -1 left chosen, 1 right chosen, 0 not yet. Springs between them. */
+  const sel = useSharedValue(0);
   const enter = useSharedValue(0);
   const fade = useSharedValue(1);
   const footer = useSharedValue(0);
+  const armed = useSharedValue(0);
 
   useEffect(() => {
     enter.set(reduced ? withTiming(1, { duration: 250 }) : withSpring(1, spring.calm));
   }, [enter, reduced]);
 
-  const choose = (i: 0 | 1) => {
-    haptics.select();
-    setChosen(i);
-    sel.set(withSpring(i, spring.calm));
+  const choose = (side: -1 | 1) => {
+    if (chosen === side) return;
+    haptics.commit();
+    setChosen(side);
+    sel.set(reduced ? withTiming(side, { duration: 200 }) : withSpring(side, spring.calm));
     footer.set(withTiming(1, { duration: 360, easing: easeOut }));
-    const f = i === 0 ? top : bottom;
+    const f = side < 0 ? top : bottom;
     onLight(f.backdrop ?? f.poster);
   };
+  const tick = () => haptics.select();
+
+  const pan = usePanGesture({
+    activeOffsetX: [-8, 8],
+    failOffsetY: [-24, 24],
+    onUpdate: (e) => {
+      'worklet';
+      drag.set(e.translationX);
+      const over = e.translationX > threshold ? 1 : e.translationX < -threshold ? -1 : 0;
+      if (over !== armed.value) {
+        armed.set(over);
+        if (over) scheduleOnRN(tick);
+      }
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      if (e.translationX > threshold || e.velocityX > 800) scheduleOnRN(choose, 1);
+      else if (e.translationX < -threshold || e.velocityX < -800) scheduleOnRN(choose, -1);
+      armed.set(0);
+      drag.set(withSpring(0, { ...spring.calm, velocity: e.velocityX }));
+    },
+  });
 
   const lock = () => {
     if (chosen === null) return;
-    const key = (chosen === 0 ? top : bottom).key;
+    const key = (chosen < 0 ? top : bottom).key;
     // Let go into darkness, then the Spotlight takes over.
     fade.set(withTiming(0, { duration: 520, easing: Easing.in(Easing.quad) }, (finished) => {
       if (finished) scheduleOnRN(onLock, key);
@@ -343,79 +373,86 @@ function Final({ top, bottom, onInfo, onLight, onLock }: {
 
   const page = useAnimatedStyle(() => ({ opacity: fade.value }));
   const foot = useAnimatedStyle(() => ({ opacity: footer.value, transform: [{ translateY: (1 - footer.value) * 12 }] }));
-  const pairs = useMemo(() => [top, bottom] as const, [top, bottom]);
 
   return (
     <Animated.View style={[{ flex: 1 }, page]}>
-      <View style={styles.finalStack}>
-        {pairs.map((film, i) => (
-          <Pass key={film.key} film={film} index={i as 0 | 1} width={cardW} height={cardH} sel={sel} enter={enter}
-            onPress={() => choose(i as 0 | 1)} onInfo={onInfo} />
-        ))}
+      <View style={{ flex: 1 }} onLayout={(e) => setBox(e.nativeEvent.layout.height)}>
+        {w > 0 ? (
+          <GestureDetector gesture={pan}>
+            <View style={styles.stage}>
+              <View style={[styles.pair, { gap: GAP }]}>
+                <Finalist film={top} side={-1} width={w} height={posterH} drag={drag} sel={sel} enter={enter}
+                  threshold={threshold} onTap={() => choose(-1)} onInfo={onInfo} />
+                <Finalist film={bottom} side={1} width={w} height={posterH} drag={drag} sel={sel} enter={enter}
+                  threshold={threshold} onTap={() => choose(1)} onInfo={onInfo} />
+              </View>
+            </View>
+          </GestureDetector>
+        ) : null}
       </View>
       <View style={styles.finalFoot}>
         {chosen === null ? (
           <Text style={styles.hintText}>Tap the one you’d rather watch tonight</Text>
         ) : null}
         <Animated.View style={[{ alignSelf: 'stretch', alignItems: 'center' }, foot]} pointerEvents={chosen === null ? 'none' : 'auto'}>
-          <HoldPill label="Lock It In" hint="Press and hold" onComplete={lock} />
+          <LockPill label="Lock It" onPress={lock} disabled={chosen === null} />
         </Animated.View>
       </View>
     </Animated.View>
   );
 }
 
-function Pass({ film, index, width, height, sel, enter, onPress, onInfo }: {
-  film: DeckFilm; index: 0 | 1; width: number; height: number;
-  sel: SharedValue<number>; enter: SharedValue<number>;
-  onPress: () => void;
+function Finalist({ film, side, width, height, drag, sel, enter, threshold, onTap, onInfo }: {
+  film: DeckFilm; side: -1 | 1; width: number; height: number;
+  drag: SharedValue<number>; sel: SharedValue<number>; enter: SharedValue<number>;
+  threshold: number;
+  onTap: () => void;
   onInfo: (film: DeckFilm) => void;
 }) {
-  const tap = useTapGesture({ onActivate: () => { 'worklet'; scheduleOnRN(onPress); } });
+  const tap = useTapGesture({ onActivate: () => { 'worklet'; scheduleOnRN(onTap); } });
   const hold = useLongPressGesture({
     minDuration: 380,
     onActivate: () => { 'worklet'; scheduleOnRN(haptics.tap); scheduleOnRN(onInfo, film); },
   });
   const gesture = useExclusiveGestures(hold, tap);
 
-  const style = useAnimatedStyle(() => {
-    // 1 when this pass is chosen, -1 when the other one is, 0 before a choice.
-    const on = sel.value < 0 ? 0 : 1 - 2 * Math.min(1, Math.abs(sel.value - index));
-    const lift = Math.max(0, on);
-    const back = Math.max(0, -on);
+  const card = useAnimatedStyle(() => {
+    const lean = Math.max(-1, Math.min(1, (drag.value * side) / threshold));
+    const on = Math.max(0, Math.min(1, sel.value * side));
+    const off = Math.max(0, Math.min(1, -sel.value * side));
+    const toward = Math.max(0, lean);
+    const away = Math.max(0, -lean);
     return {
-      opacity: enter.value * (1 - 0.45 * back),
+      opacity: enter.value * (1 - 0.35 * away) * (1 - 0.5 * off),
       transform: [
-        { translateY: (1 - enter.value) * (60 + index * 40) - lift * 4 },
-        { scale: 1 + 0.02 * lift - 0.04 * back },
+        { translateX: drag.value * 0.1 + side * (1 - enter.value) * 18 },
+        { translateY: off * 10 - on * 6 },
+        { scale: (0.94 + 0.06 * enter.value) * (1 + 0.04 * toward - 0.03 * away) * (1 + 0.05 * on - 0.06 * off) },
       ],
-      shadowOpacity: 0.55 * lift,
     };
   });
-  const rim = useAnimatedStyle(() => ({
-    opacity: sel.value < 0 ? 0 : 1 - Math.min(1, Math.abs(sel.value - index)),
-  }));
+  const rim = useAnimatedStyle(() => {
+    const lean = Math.max(0, Math.min(1, (drag.value * side) / threshold));
+    const on = Math.max(0, Math.min(1, sel.value * side));
+    return { opacity: Math.max(lean * 0.8, on) };
+  });
 
   return (
     <GestureDetector gesture={gesture}>
-      <Animated.View style={[styles.passWrap, { width, height }, style]} accessible accessibilityRole="radio"
-        accessibilityLabel={film.title} accessibilityHint="Touch and hold for details.">
-        <View style={[styles.pass, { width, height }]}>
-          {film.backdrop || film.poster ? (
-            <Image cachePolicy={imageCache} source={film.backdrop ?? film.poster} style={StyleSheet.absoluteFill} contentFit="cover"
-              transition={200} recyclingKey={film.key} />
-          ) : null}
-          <LinearGradient colors={['rgba(0,0,0,0.72)', 'rgba(0,0,0,0.05)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.6)']}
-            locations={[0, 0.38, 0.6, 1]} style={StyleSheet.absoluteFill} />
-          <View style={styles.passHead}>
-            <Text style={styles.passTitle} numberOfLines={1}>{film.title}</Text>
+      <Animated.View style={[{ width }, card]} accessible accessibilityRole="radio"
+        accessibilityLabel={`${film.title}${film.year ? `, ${film.year}` : ''}`} accessibilityHint="Choose this film. Touch and hold for details.">
+        <View style={{ width, height }}>
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.rimGlow, rim]} />
+          <View style={[styles.poster, { width, height }]}>
+            {film.poster ? (
+              <Image cachePolicy={imageCache} source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover"
+                transition={180} recyclingKey={film.key} />
+            ) : <PosterFallback title={film.title} />}
           </View>
-          <View style={styles.passFoot}>
-            <Text style={styles.passReason} numberOfLines={1}>{film.reason ?? ''}</Text>
-            <Text style={styles.passYear}>{[film.year, film.wildcard ? 'Wildcard' : null].filter(Boolean).join(' · ')}</Text>
-          </View>
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.passRim, rim]} />
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.rimLine, rim]} />
         </View>
+        <Text style={styles.filmTitle} numberOfLines={2}>{film.title}</Text>
+        <Text style={styles.filmMeta} numberOfLines={1}>{[film.year, film.wildcard ? 'Wildcard' : null].filter(Boolean).join(' · ')}</Text>
       </Animated.View>
     </GestureDetector>
   );
@@ -486,19 +523,7 @@ const styles = StyleSheet.create({
   orText: { fontSize: 15, fontWeight: '600', color: colors.text },
   hint: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: space.xl },
   hintText: { ...type.footnote, color: colors.textTertiary, textAlign: 'center' },
-  finalStack: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.lg },
   finalFoot: { alignItems: 'center', gap: space.md, paddingHorizontal: space.xl, paddingTop: space.sm, minHeight: 96 },
-  passWrap: { borderRadius: 18, shadowColor: colors.warmLight, shadowRadius: 26, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0 },
-  pass: {
-    borderRadius: 18, overflow: 'hidden', backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.18)',
-  },
-  passRim: { borderRadius: 18, borderWidth: 1.3, borderColor: colors.rim },
-  passHead: { height: 56, justifyContent: 'center', paddingHorizontal: 18 },
-  passTitle: { fontSize: 22, fontWeight: '700', letterSpacing: -0.3, color: '#fff' },
-  passFoot: { position: 'absolute', left: 18, right: 18, bottom: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: space.md },
-  passReason: { flex: 1, fontSize: 13, fontWeight: '600', color: '#fff' },
-  passYear: { fontSize: 13, color: 'rgba(255,255,255,0.75)' },
   cardScrim: { backgroundColor: 'rgba(0,0,0,0.78)', alignItems: 'center', justifyContent: 'center' },
   cardText: { alignItems: 'center', gap: space.sm, paddingHorizontal: space.xl },
   cardTitle: { fontSize: 40, lineHeight: 46, fontWeight: '800', letterSpacing: -0.8, color: colors.text, textAlign: 'center' },

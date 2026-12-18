@@ -420,6 +420,7 @@ function TimeStep({ settings, update }: StepProps) {
 
 function OptionsStep({ settings, update, preset }: StepProps & { preset?: boolean }) {
   const all: { key: keyof LocalSettings; title: string; detail: string }[] = [
+    { key: 'includeWatchlist', title: 'Include My Watchlist', detail: 'Films you saved to watch can appear.' },
     { key: 'wildcard', title: 'Add a Wildcard', detail: 'One hidden gem you might not pick yourselves.' },
     { key: 'includeRewatches', title: 'Include Rewatches', detail: 'Films you’ve already seen can appear.' },
     { key: 'loveSwipe', title: 'Double-Tap to Love', detail: 'Mark the films you’d really love to see. They rank higher.' },
@@ -429,7 +430,7 @@ function OptionsStep({ settings, update, preset }: StepProps & { preset?: boolea
   // A ready-made deck is already chosen, so the deck-building options don't apply.
   // Shuffling per person only matters with others; the bracket only when it's just you.
   const rows = all
-    .filter((r) => !preset || (r.key !== 'wildcard' && r.key !== 'includeRewatches'))
+    .filter((r) => !preset || (r.key !== 'wildcard' && r.key !== 'includeRewatches' && r.key !== 'includeWatchlist'))
     .filter((r) => (settings.solo ? r.key !== 'shuffleEach' : r.key !== 'soloBracket'));
   return (
     <>

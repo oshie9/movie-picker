@@ -17,8 +17,6 @@ import { Carousel } from './landing/carousel';
 const GOLD = colors.gold;
 // The tab bar floats over the page, so leave room under the last card.
 const TAB_BAR_SPACE = 80;
-/** The quiet "Swipe to browse" line under the shelf. */
-const HINT_H = 28;
 
 // The tab bar floats over the page; the buttons sit just above it.
 export function PartyScreen() {
@@ -34,8 +32,8 @@ export function PartyScreen() {
       <Spotlight width={width} />
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title} accessibilityRole="header">Party</Text>
-          <Text style={styles.subtitle}>Find your next movie together.</Text>
+          <Text style={styles.title} accessibilityRole="header">Pick</Text>
+          <Text style={styles.subtitle}>Find tonight’s movie, alone or together.</Text>
         </View>
         <View style={styles.headerButtons}>
           <IconButton icon="questionmark" onPress={explain} accessibilityLabel="How It Works" />
@@ -45,9 +43,9 @@ export function PartyScreen() {
         </View>
       </View>
       <View style={styles.stage} onLayout={(e) => setStage(e.nativeEvent.layout.height)}>
-        {stage > 0 ? <Carousel width={width} height={stage - HINT_H} /> : null}
-        <Text style={styles.hint}>Swipe to browse · Tap for details</Text>
+        {stage > 0 ? <Carousel width={width} height={stage} /> : null}
       </View>
+      <StartPicking />
       <View style={[styles.bottom, { paddingBottom: insets.bottom + TAB_BAR_SPACE }]}>
         {status === 'error' ? (
           <Pressable onPress={retry} accessibilityRole="button" style={styles.errorRow}>
@@ -72,9 +70,23 @@ export function PartyScreen() {
   );
 }
 
+/**
+ * The landing's main way in: a lit glass pill under the shelf that opens the pick setup
+ * (Who's watching? Just Me / Two / Group, then the deck), with a quiet line saying what it does.
+ */
+function StartPicking() {
+  return (
+    <View style={styles.pickWrap}>
+      <Button title="Start Picking" icon="sparkles" variant="glass" haptic="press" style={styles.pickButton}
+        onPress={() => router.push('/pass-the-phone')} accessibilityLabel="Start Picking. Choose from a list of films." />
+      <Text style={styles.pickNote}>Choose from a list of films</Text>
+    </View>
+  );
+}
+
 const explain = () => {
   haptics.tap();
-  Alert.alert('How It Works', '1. Start a party on one iPhone, or share a code so everyone joins on their own.\n\n2. Everyone swipes right on films they’d watch tonight.\n\n3. Films everyone likes become matches. Lock in the winner and enjoy the show.');
+  Alert.alert('How It Works', '1. Tap Start Picking to choose on this iPhone, just you or passing it around. Or start a party so everyone joins on their own phone.\n\n2. Swipe right on films you’d watch tonight.\n\n3. The favourites face off. Lock one in and enjoy the show.');
 };
 
 /** Light pouring down from above the screen. It reaches well above the top, so pulling down shows more light, not an edge. */
@@ -292,7 +304,10 @@ const styles = StyleSheet.create({
   header: { zIndex: 2, flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: size.gutter, gap: space.md },
   headerButtons: { flexDirection: 'row', gap: space.sm, paddingTop: 4 },
   stage: { flex: 1, justifyContent: 'center', marginTop: space.md },
-  hint: { height: HINT_H, textAlign: 'center', ...type.footnote, color: colors.textTertiary },
+  pickWrap: { alignItems: 'center', gap: 6, paddingTop: space.xs, paddingBottom: space.sm },
+  // Lit glass: a warm rim on the frosted pill (the button clips, so the light is in the rim, not a shadow).
+  pickButton: { alignSelf: 'center', paddingHorizontal: 30, borderWidth: 1, borderColor: colors.rim },
+  pickNote: { ...type.footnote, color: colors.textTertiary },
   bottom: { paddingHorizontal: size.gutter, paddingTop: space.sm, gap: space.sm },
   errorRow: { alignItems: 'center' },
   errorText: { ...type.footnote, color: colors.textSecondary },
