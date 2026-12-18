@@ -10,7 +10,7 @@ import Animated, {
 
 import { colors, easeOut, haptics, imageCache, PressableScale, radius, shadow, size, space, spring, TILE_PRESS_SCALE, type } from '@/design';
 
-import { MAX_FAVOURITES, toggleCrown, type PinnedFilm } from './store';
+import { toggleCrown, type PinnedFilm } from './store';
 
 /** Largest poster, used when only one or two films share the row. */
 const MAX_POSTER = 130;
@@ -28,11 +28,11 @@ function crown(film: PinnedFilm) {
   else haptics.select();
 }
 
-type Tile = { key: string; film: PinnedFilm | null; slot: number };
+type Tile = { key: string; film: PinnedFilm; slot: number };
 
 /**
  * Favourites: one to five films, all the same size. The crowned film (or your first) sits in the middle; the
- * rest fan out right, left, right, left, and a quiet + tile takes the next place until there are five.
+ * rest fan out right, left, right, left. Films are added from Edit.
  * Hold a poster to crown it: the glow ramps up with a haptic and settles into a still halo.
  */
 export function Favourites({ films, crowned }: { films: PinnedFilm[]; crowned: string | null }) {
@@ -44,7 +44,8 @@ export function Favourites({ films, crowned }: { films: PinnedFilm[]; crowned: s
   const tiles: Tile[] = [];
   if (films[featured]) tiles.push({ key: films[featured].imdbID, film: films[featured], slot: featured });
   tiles.push(...others);
-  if (films.length < MAX_FAVOURITES) tiles.push({ key: 'add', film: null, slot: films.length });
+
+  if (!tiles.length) return <Text style={styles.hint}>Tap Edit to add up to five films you love.</Text>;
 
   // Tile 0 in the middle, then odd ones to the right and even ones to the left.
   const right = tiles.filter((_, i) => i > 0 && i % 2 === 1);
@@ -56,7 +57,6 @@ export function Favourites({ films, crowned }: { films: PinnedFilm[]; crowned: s
   const places = 1 + half * 2;
   const side = Math.min(MAX_POSTER, (width - size.gutter * 2 - (places - 1) * gap) / places);
 
-  const pick = (slot: number) => router.push({ pathname: '/profile/pick', params: { mode: 'favourite', slot: String(slot) } });
 
   // A spacer keeps the feature centred when one side has a tile more than the other.
   const row: (Tile | 'spacer')[] = [...(left.length < half ? ['spacer' as const] : []), ...left, tiles[0], ...right];
@@ -71,23 +71,14 @@ export function Favourites({ films, crowned }: { films: PinnedFilm[]; crowned: s
           return (
             <Animated.View key={t.key} layout={MOVE} entering={ARRIVE} exiting={ZoomOut.duration(220)}
               style={{ zIndex: t === tiles[0] ? 2 : 1, marginLeft: first ? 0 : gap }}>
-              {t.film ? (
-                <Poster film={t.film} width={w} crowned={t.film.imdbID === crowned}
-                  onPress={() => router.push(`/film/${t.film!.imdbID}`)}
-                  onLongPress={() => crown(t.film!)} />
-              ) : (
-                <PressableScale scale={TILE_PRESS_SCALE} accessibilityRole="button" accessibilityLabel="Add a favourite film"
-                  onPress={() => pick(t.slot)} style={[styles.add, { width: w, height: w * 1.5 }]}>
-                  <SymbolView name="plus" size={18} weight="semibold" tintColor={colors.textTertiary} />
-                </PressableScale>
-              )}
+              <Poster film={t.film} width={w} crowned={t.film.imdbID === crowned}
+                onPress={() => router.push(`/film/${t.film.imdbID}`)}
+                onLongPress={() => crown(t.film)} />
             </Animated.View>
           );
         })}
       </View>
-      {films.length === 0 ? (
-        <Text style={styles.hint}>Tap + to add up to five films you love.</Text>
-      ) : !crowned ? (
+      {!crowned ? (
         <Animated.Text entering={FadeIn} exiting={FadeOut} style={styles.hint}>Hold a poster to crown your favourite.</Animated.Text>
       ) : null}
     </>
@@ -182,10 +173,6 @@ const styles = StyleSheet.create({
     position: 'absolute', top: -9, alignSelf: 'center', width: 24, height: 24, borderRadius: 12,
     backgroundColor: colors.backgroundDeep, borderWidth: 1, borderColor: colors.rim,
     alignItems: 'center', justifyContent: 'center',
-  },
-  add: {
-    borderRadius: radius.poster, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassEdge,
-    backgroundColor: colors.fill, opacity: 0.6, alignItems: 'center', justifyContent: 'center',
   },
   fallback: { ...type.caption, color: colors.text, textAlign: 'center', padding: space.xs },
   hint: { ...type.footnote, textAlign: 'center', marginTop: space.sm, paddingHorizontal: size.gutter },
