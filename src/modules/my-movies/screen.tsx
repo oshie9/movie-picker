@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { colors, haptics, size, spring, type } from '@/design';
+import { WatchlistRouletteButton } from '@/modules/find-tonight';
 import { filmFromLog, ListsCollection, openAddToList, useListsEnabled } from '@/modules/lists';
 import { useLog } from '@/lib/store';
 import type { LogEntry } from '@/lib/types';
@@ -126,6 +127,7 @@ function Grid({ scrollY, topInset, onQuickLog }: GridProps) {
     [entries, filter, filterGenre, filterDecade],
   );
   const ids = useMemo(() => filtered.map((f) => f.imdbID), [filtered]);
+  const watchlistCount = useMemo(() => entries.filter((e) => e.status === 'watchlist').length, [entries]);
   const needAverages =
     (hasVisibleInfo(settings) && settings.showAverageRating) || settings.sortKey === 'imdbRating' || gridSize === 'list';
   const averages = useAverageRatings(ids, needAverages);
@@ -200,6 +202,7 @@ function Grid({ scrollY, topInset, onQuickLog }: GridProps) {
         }}
         showLists={listsOn}
       />
+      {filter === 'Watchlist' ? <WatchlistRouletteButton count={watchlistCount} /> : null}
     </View>
   );
 
