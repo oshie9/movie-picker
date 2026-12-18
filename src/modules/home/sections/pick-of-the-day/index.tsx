@@ -1,12 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, interpolate, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, colors, GlassSurface, PressableScale, size, Skeleton, space, type } from '@/design';
+import { Button, colors, PressableScale, size, Skeleton, space, type } from '@/design';
 import { formatRuntime } from '@/lib/api';
 import { DiscoveryQueueBubble } from '@/modules/find-tonight';
 import { openAddToList, useListsEnabled } from '@/modules/lists';
@@ -33,9 +32,9 @@ const HEADER_ROOM = 88;
  * Pick of the Day, full bleed (Mathieu, 2026-12-18, back to the original Tonight hero): the film's
  * artwork rises under the status bar and the notch, sharp in the middle and melting into a blur
  * toward every edge, then sinks into the page. The SeenIt header floats over it (screen.tsx). Over
- * the lower artwork: a glass "Pick of the Day" label, the title logo, year · runtime · rating, the
- * logline, warm-white Details and glass Add to List, and under them the large glass Discovery Queue
- * bubble. Pull down stretches the art; scrolling drifts it at half speed and fades the words.
+ * the lower artwork, one quiet hierarchy: a small eyebrow, a modest title logo, year · runtime · rating,
+ * a two-line logline, then room to breathe, warm-white Details and glass Add to List, more room, and
+ * the calm glass Discovery Queue platter. Pull down stretches the art; scrolling drifts it at half speed and fades the words.
  * The earlier poster-right card (PR 90) lives on in poster-card.tsx behind its own switch.
  */
 export function PickOfTheDaySection() {
@@ -109,22 +108,17 @@ function PickHero({ film, artH }: { film: FeedFilm; artH: number }) {
 
       <View style={[styles.content, { paddingTop: Math.round(artH * WORDS_AT) }]} pointerEvents="box-none">
         <Animated.View key={key} entering={FadeIn.duration(420)} style={[styles.words, wordsStyle]} pointerEvents="box-none">
-          <View style={styles.label}>
-            <GlassSurface style={[StyleSheet.absoluteFill, styles.pill]} intensity={30} />
-            <SymbolView name="sparkles" size={12} weight="bold" tintColor={colors.accent} />
-            <Text style={styles.labelText}>Pick of the Day</Text>
-          </View>
+          <Text style={styles.eyebrow}>PICK OF THE DAY</Text>
           <PressableScale onPress={openFilm} haptic="tap" style={styles.title} accessibilityRole="button" accessibilityLabel={film.title}>
-            <TitleArt title={film.title} tmdbId={film.tmdbId} maxWidth={Math.min(280, width - size.gutter * 2)} maxHeight={96} />
+            <TitleArt title={film.title} tmdbId={film.tmdbId} maxWidth={Math.min(230, width - size.gutter * 2)} maxHeight={68} />
           </PressableScale>
           {meta ? <Text style={styles.meta} numberOfLines={1}>{meta}</Text> : null}
-          {f?.logline ? <Text style={styles.logline} numberOfLines={3}>{f.logline}</Text> : null}
-          {film.reason ? <Text style={styles.reason} numberOfLines={1}>{film.reason}</Text> : null}
+          {f?.logline ? <Text style={styles.logline} numberOfLines={2}>{f.logline}</Text> : null}
         </Animated.View>
 
         <View style={styles.buttons}>
-          <Button title="Details" icon="info.circle.fill" variant="primary" flex onPress={openFilm} haptic="press" />
-          {listsOn ? <Button title="Add to List" icon="text.badge.plus" variant="glass" flex onPress={addToList} haptic="tap" /> : null}
+          <Button title="Details" variant="primary" flex onPress={openFilm} haptic="press" />
+          {listsOn ? <Button title="Add to List" variant="glass" flex onPress={addToList} haptic="tap" /> : null}
         </View>
 
         <View style={styles.queue}><DiscoveryQueueBubble /></View>
@@ -137,17 +131,12 @@ const styles = StyleSheet.create({
   art: { position: 'absolute', top: 0, left: 0, right: 0 },
   content: { paddingHorizontal: size.gutter },
   words: { alignItems: 'center' },
-  label: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 12, height: 28, borderRadius: 14, overflow: 'hidden',
-  },
-  pill: { borderRadius: 14 },
-  labelText: { ...type.footnote, fontWeight: '600', color: colors.text },
+  // One quiet hierarchy (Mathieu, 2026-12-18): eyebrow, title, one meta line, logline, then air.
+  eyebrow: { ...type.eyebrow, color: colors.metaOnArt },
   title: { marginTop: space.md, alignSelf: 'center' },
-  meta: { ...type.subheadline, fontWeight: '500', color: colors.metaOnArt, marginTop: space.md, textAlign: 'center' },
-  logline: { ...type.subheadline, color: colors.textOnArt, marginTop: space.sm, textAlign: 'center', paddingHorizontal: space.sm },
-  reason: { ...type.caption, fontWeight: '500', color: colors.metaOnArt, opacity: 0.8, marginTop: 6, textAlign: 'center' },
-  buttons: { flexDirection: 'row', gap: 10, marginTop: space.lg },
-  queue: { marginTop: space.lg },
+  meta: { ...type.footnote, fontWeight: '500', color: colors.metaOnArt, marginTop: space.md, textAlign: 'center' },
+  logline: { ...type.subheadline, color: colors.textOnArt, marginTop: 6, textAlign: 'center', paddingHorizontal: space.lg },
+  buttons: { flexDirection: 'row', gap: 10, marginTop: space.xxl },
+  queue: { marginTop: space.xxl },
   queueAlone: { marginTop: space.lg, paddingHorizontal: size.gutter },
 });
