@@ -7,6 +7,7 @@ import { colors, haptics, ListGroup, ListRow, PressableScale, size, space, type 
 import { useAccount } from '@/lib/account';
 import { AchievementsSettingsSection } from '@/modules/achievements';
 import { FilmPageSettingsSection } from '@/modules/film-core';
+import { FindTonightSettingsSection } from '@/modules/find-tonight';
 import { DiscoverSettingsSection } from '@/modules/home';
 import { ListsSettingsSection } from '@/modules/lists';
 import { MyMoviesSettingsSection } from '@/modules/my-movies';
@@ -62,6 +63,7 @@ export function SettingsScreen() {
         </ListGroup>
         <SyncSettingsSection />
         <DiscoverSettingsSection />
+        <FindTonightSettingsSection />
         <RecsSettingsSection />
         <MyMoviesSettingsSection />
         <ListsSettingsSection />

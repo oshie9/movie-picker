@@ -55,6 +55,9 @@ export default function RootLayout() {
           <Stack.Screen name="list/[id]" options={{ headerTransparent: true, headerTitle: '', headerTintColor: colors.text, headerBackButtonDisplayMode: 'minimal', scrollEdgeEffects: { top: 'hidden' } }} />
           <Stack.Screen name="profile" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen name="review/[id]" options={{ presentation: 'fullScreenModal', headerShown: false }} />
+          {/* Find Tonight: rises full screen like a modal and swipes down to close, but stays a pushed
+              screen so Details can open the film page on top of it and come back to the picks. */}
+          <Stack.Screen name="find" options={{ headerShown: false, animation: 'slide_from_bottom', gestureDirection: 'vertical', animationDuration: 420 }} />
         </Stack>
         <AddToListHost />
         <WhereToWatchHost />

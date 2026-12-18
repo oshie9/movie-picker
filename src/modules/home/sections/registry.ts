@@ -1,5 +1,7 @@
 import type { ComponentType } from 'react';
 
+import { FindTonightCard } from '@/modules/find-tonight';
+
 import { Doors } from '../doors';
 import { CuratedListsSection } from './curated-lists';
 import { DecadesSection } from './decades';
@@ -27,6 +29,8 @@ export const DISCOVER_SECTIONS: DiscoverSection[] = [
   { id: 'header', title: 'SeenIt Header', component: DiscoverHeader, defaultOn: true },
   { id: 'moods', title: 'Mood Row', component: MoodsSection, defaultOn: false },
   { id: 'pick-of-the-day', title: 'Pick of the Day', component: PickOfTheDaySection, defaultOn: true },
+  // Its own module (src/modules/find-tonight); Settings > Find Tonight can also hide it everywhere.
+  { id: 'find-tonight', title: 'Find Tonight', component: FindTonightCard, defaultOn: true },
   { id: 'made-for-you', title: 'Made for You', component: MadeForYouSection, defaultOn: true },
   { id: 'curated-lists', title: 'Curated Lists', component: CuratedListsSection, defaultOn: true },
   { id: 'decades', title: 'Explore by Decade', component: DecadesSection, defaultOn: true },
