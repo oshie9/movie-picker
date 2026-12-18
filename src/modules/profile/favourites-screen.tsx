@@ -16,7 +16,7 @@ export function FavouritesScreen() {
     <>
       <Stack.Screen options={{ title: 'Favourites' }} />
       <ScrollView style={styles.screen} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
-        <ListGroup footer="Up to five films. Hold a poster on your profile to crown your favourite; it takes the middle.">
+        <ListGroup footer="Up to five films. Hold a poster on your profile to crown your favourite; it moves to the middle.">
           {favourites.map((film, slot) => (
             <ListRow key={film.imdbID}
               title={film.title}

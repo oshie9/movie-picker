@@ -15,6 +15,11 @@ export const spring = {
   bouncy: { damping: 14, stiffness: 300, mass: 1 },
   /** Heavy, calm arrivals (the Party winner coming into focus). Settles slowly, almost no overshoot. */
   weighty: { damping: 26, stiffness: 110, mass: 1.4 },
+  /**
+   * Mathieu's default for new motion (2026-12-18): a smooth ramp that eases in with no bounce
+   * (slightly overdamped). Use this for layout moves, arrivals and highlights unless he asks for bounce.
+   */
+  calm: { damping: 30, stiffness: 170, mass: 1 },
   /** A card leaning under the finger and easing back level (TiltCard). */
   tilt: { damping: 20, stiffness: 170, mass: 1 },
 } as const;
