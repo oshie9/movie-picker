@@ -17,6 +17,10 @@ export type LocalSettings = {
   maxMinutes: number | null;
   /** Slip one surprise film into the deck. */
   wildcard: boolean;
+  /** "Just me": one person swipes, then the keepers go head to head (solo/). */
+  solo: boolean;
+  /** Solo only: a bracket after the swipe round. Off = the usual ranked results. */
+  soloBracket: boolean;
 };
 
 const KEY = 'party:local-settings';
@@ -30,6 +34,8 @@ export const DEFAULT_SETTINGS: LocalSettings = {
   shuffleEach: true,
   maxMinutes: null,
   wildcard: true,
+  solo: false,
+  soloBracket: true,
 };
 
 export function loadSettings(): LocalSettings {

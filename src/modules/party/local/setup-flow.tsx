@@ -72,7 +72,7 @@ export function SetupFlow({ settings, update, onStart, preset, posters = [] }: P
   if (name === 'names') {
     page = <NamesStep settings={settings} update={update} preset={preset} />;
     // Two taps to a party: same people and choices as last time, straight to swiping.
-    if (!preset && settings.players.some((p) => p.trim())) {
+    if (!preset && (settings.solo || settings.players.some((p) => p.trim()))) {
       secondary = { title: 'Start with Last Time’s Settings', onPress: () => { haptics.commit(); onStart(); } };
     }
   }
@@ -215,19 +215,25 @@ function Header({ symbol, title, subtitle }: { symbol: SFSymbol; title: string; 
 type StepProps = { settings: LocalSettings; update: (patch: Partial<LocalSettings>) => void };
 
 function NamesStep({ settings, update, preset }: StepProps & { preset?: Props['preset'] }) {
-  const { players } = settings;
+  const { players, solo } = settings;
   const setPlayer = (i: number, name: string) => update({ players: players.map((p, j) => (j === i ? name : p)) });
+  const lead = preset ? `${preset.title} · ${preset.count} films. ` : '';
   return (
     <>
       <Header
-        symbol="person.2.fill"
+        symbol={solo ? 'person.fill' : 'person.2.fill'}
         title="Who’s watching?"
         subtitle={
-          preset
-            ? `${preset.title} · ${preset.count} films. Add everyone who’s choosing, then take turns on this iPhone.`
-            : 'Add everyone who’s choosing tonight. You’ll take turns on this iPhone.'
+          solo
+            ? `${lead}Swipe through the deck, then your favourites go head to head until one is left.`
+            : preset
+              ? `${lead}Add everyone who’s choosing, then take turns on this iPhone.`
+              : 'Add everyone who’s choosing tonight. You’ll take turns on this iPhone.'
         }
       />
+      <WhoToggle solo={solo} onChange={(v) => update({ solo: v })} />
+      {solo ? <SoloRoute bracket={settings.soloBracket} /> : (
+      <>
       <GlassSurface intensity={28} style={styles.group}>
         {players.map((p, i) => (
           <View key={i} style={[styles.row, i > 0 && styles.rowBorder]}>
@@ -260,7 +266,72 @@ function NamesStep({ settings, update, preset }: StepProps & { preset?: Props['p
         ) : null}
       </GlassSurface>
       <Text style={styles.footnote}>Names are optional.</Text>
+      </>
+      )}
     </>
+  );
+}
+
+/**
+ * "Just Me" or "With Others": a glass segmented control whose lit capsule glides between the two
+ * on the calm spring (no bounce).
+ */
+function WhoToggle({ solo, onChange }: { solo: boolean; onChange: (solo: boolean) => void }) {
+  const [w, setW] = useState(0);
+  const x = useSharedValue(solo ? 0 : 1);
+  useEffect(() => { x.set(withSpring(solo ? 0 : 1, spring.calm)); }, [solo, x]);
+  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() * (w / 2) }] }));
+  const options: { solo: boolean; label: string; icon: SFSymbol }[] = [
+    { solo: true, label: 'Just Me', icon: 'person.fill' },
+    { solo: false, label: 'With Others', icon: 'person.2.fill' },
+  ];
+  return (
+    <View style={styles.segment} onLayout={(e) => setW(e.nativeEvent.layout.width - 8)} accessibilityRole="radiogroup">
+      <GlassSurface intensity={28} style={[StyleSheet.absoluteFill, { borderRadius: radius.lg }]} />
+      {w > 0 ? (
+        <Animated.View pointerEvents="none" style={[styles.segmentThumb, { width: w / 2 }, thumb]}>
+          <LinearGradient colors={['rgba(255,201,120,0.30)', 'rgba(255,201,120,0.10)']} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }}
+            style={[StyleSheet.absoluteFill, { borderRadius: radius.md }]} />
+        </Animated.View>
+      ) : null}
+      {options.map((o) => {
+        const on = o.solo === solo;
+        return (
+          <Pressable key={o.label} style={styles.segmentItem} accessibilityRole="radio" accessibilityState={{ selected: on }}
+            onPress={() => { if (!on) { haptics.select(); onChange(o.solo); } }}>
+            <SymbolView name={o.icon} size={17} tintColor={on ? colors.primaryFill : colors.textSecondary} />
+            <Text style={[styles.segmentText, !on && { color: colors.textSecondary }]}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** What happens when it's just you, as three quiet steps. */
+function SoloRoute({ bracket }: { bracket: boolean }) {
+  const rows: { icon: SFSymbol; title: string; detail: string }[] = bracket
+    ? [
+      { icon: 'hand.draw.fill', title: 'Swipe the deck', detail: 'Right for maybe, left for no.' },
+      { icon: 'square.split.2x1.fill', title: 'Head to head', detail: 'Your keepers face off, two at a time.' },
+      { icon: 'trophy.fill', title: 'One left standing', detail: 'Lock in tonight’s film.' },
+    ]
+    : [
+      { icon: 'hand.draw.fill', title: 'Swipe the deck', detail: 'Right for yes, left for no.' },
+      { icon: 'list.number', title: 'Pick from your yeses', detail: 'Ranked, ready to lock in.' },
+    ];
+  return (
+    <GlassSurface intensity={28} style={[styles.group, { marginTop: space.lg }]}>
+      {rows.map((r, i) => (
+        <View key={r.title} style={[styles.row, styles.routeRow, i > 0 && styles.rowBorder]}>
+          <SymbolView name={r.icon} size={20} tintColor={colors.primaryFill} type="hierarchical" style={{ width: 26 }} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.tileTitle}>{r.title}</Text>
+            <Text style={styles.tileDetail}>{r.detail}</Text>
+          </View>
+        </View>
+      ))}
+    </GlassSurface>
   );
 }
 
@@ -269,7 +340,8 @@ function CountStep({ settings, update }: StepProps) {
   const minutes = Math.max(1, Math.round((size * 4) / 60));
   return (
     <>
-      <Header symbol="film.stack.fill" title="How many films?" subtitle="Everyone swipes through the same set." />
+      <Header symbol="film.stack.fill" title="How many films?"
+        subtitle={settings.solo ? 'Keep the ones you’d watch. The best go head to head.' : 'Everyone swipes through the same set.'} />
       <GlassSurface intensity={28} style={styles.countBox}>
         <Text style={styles.count}>{size}</Text>
         <Text style={styles.countLabel}>films</Text>
@@ -295,7 +367,7 @@ function CountStep({ settings, update }: StepProps) {
         <Text style={styles.scaleText}>10</Text>
         <Text style={styles.scaleText}>50</Text>
       </View>
-      <Text style={styles.footnote}>About {minutes} {minutes === 1 ? 'minute' : 'minutes'} each.</Text>
+      <Text style={styles.footnote}>About {minutes} {minutes === 1 ? 'minute' : 'minutes'}{settings.solo ? '' : ' each'}.</Text>
     </>
   );
 }
@@ -352,9 +424,13 @@ function OptionsStep({ settings, update, preset }: StepProps & { preset?: boolea
     { key: 'includeRewatches', title: 'Include Rewatches', detail: 'Films you’ve already seen can appear.' },
     { key: 'loveSwipe', title: 'Double-Tap to Love', detail: 'Mark the films you’d really love to see. They rank higher.' },
     { key: 'shuffleEach', title: 'Shuffle for Each Person', detail: 'Everyone sees the films in a different order.' },
+    { key: 'soloBracket', title: 'Head-to-Head Finals', detail: 'Your keepers face off, two at a time, until one is left.' },
   ];
   // A ready-made deck is already chosen, so the deck-building options don't apply.
-  const rows = preset ? all.filter((r) => r.key !== 'wildcard' && r.key !== 'includeRewatches') : all;
+  // Shuffling per person only matters with others; the bracket only when it's just you.
+  const rows = all
+    .filter((r) => !preset || (r.key !== 'wildcard' && r.key !== 'includeRewatches'))
+    .filter((r) => (settings.solo ? r.key !== 'shuffleEach' : r.key !== 'soloBracket'));
   return (
     <>
       <Header symbol="slider.horizontal.3" title="A few last things" subtitle="You can change these next time too." />
@@ -413,6 +489,14 @@ const styles = StyleSheet.create({
   tileTitle: { ...type.headline },
   tileDetail: { ...type.footnote, marginTop: 2 },
   tileRing: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: colors.quaternary },
+  segment: { flexDirection: 'row', height: 52, padding: 4, borderRadius: radius.lg, marginBottom: space.lg },
+  segmentThumb: {
+    position: 'absolute', left: 4, top: 4, bottom: 4, borderRadius: radius.md, borderWidth: 1, borderColor: colors.rim,
+    shadowColor: colors.warmLight, shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 0 },
+  },
+  segmentItem: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  segmentText: { ...type.headline },
+  routeRow: { paddingVertical: 12 },
   footer: { paddingHorizontal: size.gutter + 4, paddingTop: space.md, gap: 2 },
   secondary: { height: 44, alignItems: 'center', justifyContent: 'center' },
   secondaryText: { ...type.body, color: colors.textSecondary },

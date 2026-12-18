@@ -5,13 +5,14 @@ import { colors, haptics, ListGroup, ListRow } from '@/design';
 
 import { loadSettings, saveSettings, type LocalSettings } from './local/settings';
 
-type BoolKey = 'wildcard' | 'includeRewatches' | 'loveSwipe' | 'shuffleEach';
+type BoolKey = 'wildcard' | 'includeRewatches' | 'loveSwipe' | 'shuffleEach' | 'soloBracket';
 
 const ROWS: { key: BoolKey; title: string; subtitle: string }[] = [
   { key: 'wildcard', title: 'Add a Wildcard', subtitle: 'One hidden gem you might not pick yourselves' },
   { key: 'includeRewatches', title: 'Include Rewatches', subtitle: 'Films you\u2019ve already seen can appear' },
   { key: 'loveSwipe', title: 'Double-Tap to Love', subtitle: 'Loved films rank higher' },
   { key: 'shuffleEach', title: 'Shuffle for Each Person', subtitle: 'Everyone sees the films in a different order' },
+  { key: 'soloBracket', title: 'Head-to-Head Finals', subtitle: 'Just you: your keepers face off until one is left' },
 ];
 
 /** The Party block of the Settings page: the same pass-the-phone defaults as the last setup step (key `party:local-settings`). */

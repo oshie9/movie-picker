@@ -23,6 +23,9 @@ import { clearSession, loadSession, saveSession, swipesSoFar, type Game } from '
 import { loadSettings, playerName, saveSettings, type LocalSettings } from './settings';
 import { SetupFlow } from './setup-flow';
 import { SafeReel, ShuffleReel } from './shuffle-reel';
+import { newBracket, seedsFor } from './solo/bracket';
+import { HeadToHead } from './solo/head-to-head';
+import { SoloEmpty } from './solo/solo-empty';
 
 type Phase =
   | { kind: 'setup' }
@@ -30,6 +33,8 @@ type Phase =
   | { kind: 'handoff'; player: number }
   | { kind: 'swipe'; player: number }
   | { kind: 'results' }
+  /** "Just me": the keepers go head to head (game.bracket). */
+  | { kind: 'bracket' }
   | { kind: 'reveal'; winner: Winner };
 
 /**
@@ -59,6 +64,9 @@ export function LocalPartyScreen() {
   const [leaving, setLeaving] = useState(false);
   const leavingRef = useRef(false);
   const inParty = !leaving && phase.kind !== 'setup' && phase.kind !== 'reveal';
+  const solo = !!game?.solo;
+  const endTitle = solo ? 'Stop Picking?' : 'End This Party?';
+  const endBody = solo ? 'Your choices so far will be lost.' : 'Everyone’s choices will be lost.';
   const endParty = () => {
     clearSession();
     leavingRef.current = true;
@@ -66,9 +74,9 @@ export function LocalPartyScreen() {
   };
   usePreventRemove(inParty, ({ data }) => {
     if (leavingRef.current) { navigation.dispatch(data.action); return; }
-    Alert.alert('End This Party?', 'Everyone’s choices will be lost.', [
+    Alert.alert(endTitle, endBody, [
       { text: 'Keep Going', style: 'cancel' },
-      { text: 'End Party', style: 'destructive', onPress: () => { endParty(); navigation.dispatch(data.action); } },
+      { text: solo ? 'Stop' : 'End Party', style: 'destructive', onPress: () => { endParty(); navigation.dispatch(data.action); } },
     ]);
   });
   // The ✕ asks itself, then leaves once the lock is off (next frame, after it has been lifted).
@@ -84,9 +92,12 @@ export function LocalPartyScreen() {
     const saved = loadSession(Date.now());
     if (!saved) return;
     const n = swipesSoFar(saved.game);
+    const left = saved.game.bracket?.round.length;
     Alert.alert(
-      'Continue Your Party?',
-      `${saved.game.players.join(', ')} · ${n} ${n === 1 ? 'swipe' : 'swipes'} so far`,
+      saved.game.solo ? 'Continue Where You Left Off?' : 'Continue Your Party?',
+      saved.game.solo
+        ? saved.phase.kind === 'bracket' && left ? `${left} films still in the running` : `${n} ${n === 1 ? 'swipe' : 'swipes'} so far`
+        : `${saved.game.players.join(', ')} · ${n} ${n === 1 ? 'swipe' : 'swipes'} so far`,
       [
         { text: 'Start New', style: 'destructive', onPress: clearSession },
         { text: 'Continue', style: 'cancel', onPress: () => { setGame(saved.game); setPhase(saved.phase); } },
@@ -97,7 +108,7 @@ export function LocalPartyScreen() {
   // Save after every change.
   useEffect(() => {
     if (!game) return;
-    if (phase.kind === 'handoff' || phase.kind === 'swipe' || phase.kind === 'results') saveSession(game, phase, Date.now());
+    if (phase.kind === 'handoff' || phase.kind === 'swipe' || phase.kind === 'results' || phase.kind === 'bracket') saveSession(game, phase, Date.now());
   }, [game, phase]);
 
   const update = (patch: Partial<LocalSettings>) => {
@@ -115,6 +126,12 @@ export function LocalPartyScreen() {
         setPhase({ kind: 'setup' });
         return;
       }
+      if (settings.solo) {
+        // Just you: no hand-off screen, straight into the deck.
+        setGame({ deck, players: ['You'], orders: [shuffledFor(deck)], choices: [{}], solo: true });
+        setPhase({ kind: 'swipe', player: 0 });
+        return;
+      }
       const players = settings.players.map((_, i) => playerName(settings.players, i));
       const shared = shuffledFor(deck);
       const orders = players.map(() => (settings.shuffleEach ? shuffledFor(deck) : shared));
@@ -126,11 +143,33 @@ export function LocalPartyScreen() {
     }
   };
 
+  /** Solo, after the swipe round: 0 kept = a calm retry, 1 = straight to the Spotlight, else the bracket. */
+  const finishSolo = (g: Game) => {
+    const seeds = seedsFor(g.deck, g.choices[0] ?? {});
+    if (seeds.length === 1) { crown(g, seeds[0]); return; }
+    setGame({ ...g, bracket: seeds.length ? newBracket(seeds) : undefined });
+    setPhase({ kind: 'bracket' });
+  };
+  const crown = (g: Game, key: string) => {
+    const film = g.deck.find((f) => f.key === key);
+    if (!film) return;
+    clearSession();
+    haptics.success();
+    const love = g.choices[0]?.[key] === 'love' ? 1 : 0;
+    // No table to show: it was just you.
+    setPhase({ kind: 'reveal', winner: { film, yes: 1, love, players: 1, fans: [], everyone: [], picks: [] } });
+  };
+  const again = () => {
+    clearSession();
+    setGame(null);
+    setPhase({ kind: 'setup' });
+  };
+
   const close = () => {
     if (!inParty) { leavePartyPage(); return; }
-    Alert.alert('End This Party?', 'Everyone’s choices will be lost.', [
+    Alert.alert(endTitle, endBody, [
       { text: 'Keep Going', style: 'cancel' },
-      { text: 'End Party', style: 'destructive', onPress: endParty },
+      { text: solo ? 'Stop' : 'End Party', style: 'destructive', onPress: endParty },
     ]);
   };
 
@@ -177,12 +216,23 @@ export function LocalPartyScreen() {
           return { ...g, choices: g.choices.map((c, i) => (i === p ? mine : c)) };
         })}
         allowLove={settings.loveSwipe}
+        solo={!!game.solo}
         onDone={() => {
           haptics.success();
+          if (game.solo && settings.soloBracket) { finishSolo(game); return; }
           setPhase(p + 1 < game.players.length ? { kind: 'handoff', player: p + 1 } : { kind: 'results' });
         }}
       />
     );
+  } else if (phase.kind === 'bracket') {
+    body = game.bracket ? (
+      <HeadToHead
+        bracket={game.bracket}
+        films={new Map(game.deck.map((f) => [f.key, f]))}
+        onChange={(bracket) => setGame((g) => (g ? { ...g, bracket } : g))}
+        onChampion={(key) => crown(game, key)}
+      />
+    ) : <SoloEmpty onAgain={start} onSettings={again} />;
   } else {
     body = (
       <Results
@@ -242,8 +292,9 @@ function Handoff({ name, first, count, onReady }: { name: string; first: boolean
   );
 }
 
-function Swiping({ name, player, players, order, choices, isMatch, onPick, onDone, allowLove }: {
+function Swiping({ name, player, players, order, choices, isMatch, onPick, onDone, allowLove, solo }: {
   name: string;
+  solo?: boolean;
   player: number;
   players: number;
   allowLove: boolean;
@@ -287,8 +338,8 @@ function Swiping({ name, player, players, order, choices, isMatch, onPick, onDon
       <View style={{ flex: 1, paddingTop: insets.top + 4, paddingHorizontal: space.lg, paddingBottom: Math.max(insets.bottom, 12) }}>
         <View style={styles.swipeTop}>
           <View style={styles.swipeTitle}>
-            <SymbolView name="person.2" size={22} weight="light" tintColor={colors.text} />
-            <Text style={styles.swipeName} numberOfLines={1}>{name}</Text>
+            <SymbolView name={solo ? 'person' : 'person.2'} size={22} weight="light" tintColor={colors.text} />
+            <Text style={styles.swipeName} numberOfLines={1}>{solo ? 'Keep or Pass' : name}</Text>
             <Text style={styles.swipeCount}>
               {players > 1 ? `Player ${player + 1} of ${players}  ·  ` : ''}{Math.min(done + 1, order.length)} of {order.length}
             </Text>
