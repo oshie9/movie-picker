@@ -5,9 +5,10 @@ import { colors, haptics, ListGroup, ListRow } from '@/design';
 
 import { loadSettings, saveSettings, type LocalSettings } from './local/settings';
 
-type BoolKey = 'wildcard' | 'includeRewatches' | 'loveSwipe' | 'shuffleEach' | 'soloBracket';
+type BoolKey = 'includeWatchlist' | 'wildcard' | 'includeRewatches' | 'loveSwipe' | 'shuffleEach' | 'soloBracket';
 
 const ROWS: { key: BoolKey; title: string; subtitle: string }[] = [
+  { key: 'includeWatchlist', title: 'Include My Watchlist', subtitle: 'Films you saved to watch can appear' },
   { key: 'wildcard', title: 'Add a Wildcard', subtitle: 'One hidden gem you might not pick yourselves' },
   { key: 'includeRewatches', title: 'Include Rewatches', subtitle: 'Films you\u2019ve already seen can appear' },
   { key: 'loveSwipe', title: 'Double-Tap to Love', subtitle: 'Loved films rank higher' },

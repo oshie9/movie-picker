@@ -9,7 +9,7 @@ import { colors } from '@/constants/theme';
  * Each page pads its own top and bottom instead (bottom: safe-area bottom + room for the tab bar).
  *
  * Icons: one filled SF Symbol per tab (as in Apple's own iOS 26 apps), all with a balanced, centred
- * shape, so nothing changes width or shifts when a tab is selected. Party uses popcorn: person.3 is
+ * shape, so nothing changes width or shifts when a tab is selected. Pick (the party route) uses popcorn: person.3 is
  * wide and lopsided and looked off-centre next to the others.
  */
 export default function TabsLayout() {
@@ -30,7 +30,7 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Icon sf="magnifyingglass" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="party" disableAutomaticContentInsets>
-        <NativeTabs.Trigger.Label>Party</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Pick</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="popcorn.fill" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile" disableAutomaticContentInsets>

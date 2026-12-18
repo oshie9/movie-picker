@@ -11,7 +11,7 @@ import { useLog } from '@/lib/store';
 import { DetailsSheet, SwipeDeck, type Choice, type DeckFilm } from '../swipe-deck';
 import { buildLocalDeck, drawOne, shuffledFor } from './deck';
 import type { FinalCard } from './final-three';
-import { HoldPill } from './hold-button';
+import { LockPill } from './hold-button';
 import { Leaderboard, rankCards } from './leaderboard';
 import { MatchPill, type MatchEvent } from './match-pill';
 import { leavePartyPage } from '../leave';
@@ -486,7 +486,7 @@ function Results({ game, onAgain, onLock }: { game: Game; onAgain: () => void; o
         </View>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
-        <HoldPill label="Lock It In" hint="Press and hold" onComplete={() => lock()} />
+        <LockPill label="Lock It" onPress={() => lock()} />
         <View style={styles.footerRow}>
           {shufflePool.length > 1 ? (
             <Button title="Shuffle" icon="shuffle" variant="glass" onPress={shuffle} disabled={rolling} flex haptic="tap" />

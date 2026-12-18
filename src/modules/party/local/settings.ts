@@ -7,6 +7,8 @@ export type LocalSettings = {
   /** TMDB genre names; empty = any. */
   genres: string[];
   includeRewatches: boolean;
+  /** Your watchlist films join the deck. Off = only fresh picks and fill. */
+  includeWatchlist: boolean;
   /** Double-tap a poster for "love it". */
   loveSwipe: boolean;
   /** Short plot on each card. No longer offered in setup (the plot is behind ⓘ); kept so old saves load. */
@@ -29,6 +31,7 @@ export const DEFAULT_SETTINGS: LocalSettings = {
   size: 30,
   genres: [],
   includeRewatches: false,
+  includeWatchlist: true,
   loveSwipe: true,
   showPlot: false,
   shuffleEach: true,

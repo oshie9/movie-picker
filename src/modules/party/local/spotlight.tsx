@@ -2,12 +2,13 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, Linking, Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withSpring, withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 
 import {
   AmbientGlow, Button, colors, easeOut, FocusPull, GlassSurface, haptics, IconButton, imageCache, radius, shadow, space, spring,
@@ -27,11 +28,15 @@ import { Reveal, type Winner } from './reveal';
 
 // The beats, in ms after the screen appears. Each one starts before the last has fully settled, so
 // nothing waits and nothing jumps.
-const T = { poster: 80, lock: 960, title: 1080, meta: 1560, table: 1820, names: 2260, actions: 2420 };
+const T = { poster: 80, lock: 960, title: 1080, meta: 1500, table: 1820, names: 2260, actions: 2100 };
 // Soft ticks while the lens hunts for focus, closer together as it nears.
 const TICKS = [180, 400, 580, 720, 830, 900];
 const TITLE_H = 76;
-const AVATAR = 44;
+const AVATAR = 40;
+const LOGLINE_H = 40;
+const LINK_H = 34;
+/** The compact action row at the bottom (one standard button high). */
+const ACTIONS_H = 50;
 
 /**
  * "The Spotlight": the Party winner, presented like Apple TV and Wallet. The film's backdrop fills
@@ -68,10 +73,11 @@ export function Spotlight({ winner }: { winner: Winner }) {
   const unanimous = everyone.length > 1 && pickers.length === everyone.length;
   const pickedLine = unanimous ? 'Everyone agreed' : pickers.length ? `Picked by ${joinNames(pickers)}` : null;
 
-  // The quiet line: year · runtime · rating.
+  // The quiet line: year · runtime · rating · IMDb score, then a one-line logline.
   const rated = facts?.rated && !/^(N\/A|Not Rated|Unrated)$/i.test(facts.rated) ? facts.rated : null;
   const score = facts?.imdbRating && facts.imdbRating !== 'N/A' ? `★ ${facts.imdbRating}` : null;
-  const meta = [film.year, runtimeText(film.runtimeMinutes ?? facts?.runtimeMinutes), rated ?? score].filter(Boolean).join('  ·  ');
+  const meta = [film.year, runtimeText(film.runtimeMinutes ?? facts?.runtimeMinutes), rated, score].filter(Boolean).join('  ·  ');
+  const logline = (facts?.summary && facts.summary !== 'N/A' ? facts.summary : null) ?? film.overview ?? null;
 
   // Motion, all on the UI thread.
   const arrive = useSharedValue(0);
@@ -112,10 +118,10 @@ export function Spotlight({ winner }: { winner: Winner }) {
       lit.set(withDelay(T.lock, withTiming(1, { duration: 1200, easing: easeOut })));
       write.set(withDelay(T.title, withTiming(1, { duration: 950, easing: Easing.bezier(0.33, 0, 0.15, 1) })));
       metaIn.set(withDelay(T.meta, withTiming(1, { duration: 650, easing: easeOut })));
-      seatValues.forEach((v, i) => v.set(withDelay(T.table + i * 90, withSpring(1, spring.gentle))));
+      seatValues.forEach((v, i) => v.set(withDelay(T.table + i * 90, withSpring(1, spring.calm))));
       everyone.forEach((_, i) => { if (picked[i]) at(T.table + i * 90 + 60, haptics.select); });
       namesIn.set(withDelay(T.names, withTiming(1, { duration: 600, easing: easeOut })));
-      actionsIn.set(withDelay(T.actions, withSpring(1, spring.snappy)));
+      actionsIn.set(withDelay(T.actions, withSpring(1, spring.calm)));
       at(T.actions, () => setReady(true));
     }
     const pending = timers.current;
@@ -152,10 +158,14 @@ export function Spotlight({ winner }: { winner: Winner }) {
     }
   };
 
-  // Layout: the poster takes whatever height is left once everything else has its room.
+  // Layout: the poster and its facts sit as one group, centred in the room between the top bar and
+  // the compact action row. The poster takes what's left once the facts have their room.
   const bottomPad = Math.max(insets.bottom, space.lg) + space.sm;
-  const reserved = insets.top + 52 + 22 + TITLE_H + 26 + 30 + AVATAR + 34 + 28 + 116 + bottomPad;
-  const posterH = Math.round(Math.max(240, Math.min(width * 0.64 * 1.5, height - reserved)));
+  const top = insets.top + 52;
+  const table = everyone.length ? space.lg + AVATAR + space.sm + 18 : 0;
+  const info = 22 + TITLE_H + 26 + space.sm + LOGLINE_H + table + space.md + LINK_H;
+  const reserved = top + info + space.xl + ACTIONS_H + bottomPad + space.lg;
+  const posterH = Math.round(Math.max(220, Math.min(width * 0.6 * 1.5, height - reserved)));
   const posterW = Math.round(posterH / 1.5);
   const titleW = Math.min(width - 64, 300);
 
@@ -179,6 +189,7 @@ export function Spotlight({ winner }: { winner: Winner }) {
     };
   };
   const metaStyle = useAnimatedStyle(() => rise(metaIn, 8));
+  const spotStyle = useAnimatedStyle(() => ({ opacity: 0.2 + 0.8 * lit.get() }));
   const namesStyle = useAnimatedStyle(() => rise(namesIn, 6));
   const actionsStyle = useAnimatedStyle(() => rise(actionsIn, 22));
 
@@ -194,8 +205,13 @@ export function Spotlight({ winner }: { winner: Winner }) {
           locations={[0, 0.3, 0.72, 1]} style={StyleSheet.absoluteFill} />
       </Animated.View>
 
-      <View style={{ paddingTop: insets.top + 52, alignItems: 'center' }}>
-        {/* The poster. */}
+      <View style={{ flex: 1, paddingTop: top, paddingBottom: space.lg, alignItems: 'center', justifyContent: 'center' }}>
+        {/* A soft spotlight from above, pooling on the poster. */}
+        <Animated.View pointerEvents="none" style={[styles.spot, { width, top: 0 }, spotStyle]}>
+          <Beam width={width} height={top + posterH * 0.9} />
+        </Animated.View>
+
+        {/* The poster. Tap it for the film page. */}
         <Animated.View style={[{ width: posterW, height: posterH }, posterStyle]}>
           {/* The glow tilts with the poster (inside TiltCard): a flat layer behind it showed as a black box on lean. */}
           <TiltCard width={posterW} height={posterH} enabled={ready} onPress={openDetails} accessibilityLabel={`${film.title}, film details`}
@@ -214,9 +230,12 @@ export function Spotlight({ winner }: { winner: Winner }) {
             </View>
           </Animated.View>
         </View>
-        {meta ? <Animated.Text style={[styles.meta, metaStyle]} numberOfLines={1}>{meta}</Animated.Text> : <View style={styles.metaSpace} />}
+        <Animated.View style={[styles.facts, metaStyle]}>
+          {meta ? <Text style={styles.meta} numberOfLines={1}>{meta}</Text> : <View style={styles.metaSpace} />}
+          <Text style={styles.logline} numberOfLines={2}>{logline ?? ' '}</Text>
+        </Animated.View>
 
-        {/* Tonight's Table. */}
+        {/* Tonight's Table (only when there was one). */}
         {everyone.length ? (
           <View style={styles.table} accessible accessibilityLabel={`Tonight’s Table. ${pickedLine ?? ''}`}>
             <View style={styles.seats}>
@@ -227,21 +246,30 @@ export function Spotlight({ winner }: { winner: Winner }) {
             {pickedLine ? <Animated.Text style={[styles.picked, namesStyle]} numberOfLines={1}>{pickedLine}</Animated.Text> : null}
           </View>
         ) : null}
+
+        {/* The quiet way into the film page. */}
+        <Animated.View style={metaStyle}>
+          <Pressable onPress={() => { haptics.tap(); openDetails(); }} hitSlop={10} accessibilityRole="link"
+            style={({ pressed }) => [styles.link, pressed && { opacity: 0.55 }]}>
+            <Text style={styles.linkText}>View Film</Text>
+            <Text style={styles.linkChevron}>›</Text>
+          </Pressable>
+        </Animated.View>
       </View>
 
-      {/* What to do next. */}
+      {/* What to do next: one compact row. */}
       <Animated.View style={[styles.actions, { paddingBottom: bottomPad }, actionsStyle]}>
-        <Button title="Watch Tonight" icon="play.fill" variant="primary" haptic="commit" onPress={watchTonight} />
-        <View style={styles.row}>
-          <Button title="Add to List" icon="plus" variant="glass" flex onPress={addToList} />
-          <Button title={saved ? (saved.status === 'watched' ? 'Logged' : 'Saved') : 'Log It Later'} icon={saved ? 'checkmark' : 'clock'}
-            variant="glass" flex busy={saving} disabled={!imdbID || !!saved} onPress={logLater}
-            accessibilityLabel={saved ? 'Saved to your watchlist' : 'Log it later: save to your watchlist'} />
-        </View>
+        <Button title="Where to Watch" variant="primary" haptic="commit" flex onPress={watchTonight} />
+        <Button title="Add to List" icon="plus" variant="glass" flex onPress={addToList} />
       </Animated.View>
 
       <IconButton icon="chevron.left" onPress={leavePartyPage} accessibilityLabel="Done" haptic="tap"
         style={[styles.back, { top: insets.top + 6 }]} />
+      {/* Log It Later, tucked top-right: saves the film to the watchlist so it's waiting to be logged. */}
+      <Animated.View style={[styles.later, { top: insets.top + 6 }, actionsStyle]}>
+        <IconButton icon={saved ? 'checkmark' : 'clock'} onPress={logLater} disabled={!imdbID || !!saved || saving}
+          accessibilityLabel={saved ? 'Saved to your watchlist' : 'Log it later: save to your watchlist'} />
+      </Animated.View>
 
       <Modal visible={watchOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setWatchOpen(false)}>
         <View style={styles.sheet}>
@@ -274,6 +302,22 @@ class Fallback extends Component<{ children: ReactNode; fallback: ReactNode }, {
   render() {
     return this.state.failed ? this.props.fallback : this.props.children;
   }
+}
+
+/** The soft overhead light: a warm cone that pools behind the poster and fades to nothing. */
+function Beam({ width, height }: { width: number; height: number }) {
+  return (
+    <Svg width={width} height={height}>
+      <Defs>
+        <RadialGradient id="spot" cx="50%" cy="100%" rx="46%" ry="100%">
+          <Stop offset="0" stopColor="#FFE9C2" stopOpacity={0.22} />
+          <Stop offset="0.45" stopColor="#FFE9C2" stopOpacity={0.08} />
+          <Stop offset="1" stopColor="#FFE9C2" stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Ellipse cx={width / 2} cy={height} rx={width * 0.46} ry={height} fill="url(#spot)" />
+    </Svg>
+  );
 }
 
 /** One person at the table: a glass bubble with their initial. Pickers get a soft warm ring. */
@@ -329,18 +373,24 @@ const styles = StyleSheet.create({
   titleBox: { height: TITLE_H, marginTop: 22, alignItems: 'flex-start', justifyContent: 'center' },
   titleClip: { height: TITLE_H, overflow: 'hidden' },
   titleInner: { height: TITLE_H, alignItems: 'center', justifyContent: 'center' },
+  facts: { alignItems: 'center', paddingHorizontal: space.xxl },
   meta: { ...type.subheadline, color: colors.metaOnArt, marginTop: 6, fontVariant: ['tabular-nums'] },
   metaSpace: { height: 26 },
-  table: { alignItems: 'center', marginTop: space.xl, gap: space.md },
+  logline: { ...type.footnote, color: colors.textOnArt, textAlign: 'center', marginTop: space.sm, minHeight: LOGLINE_H, lineHeight: 19 },
+  table: { alignItems: 'center', marginTop: space.lg, gap: space.sm },
+  spot: { position: 'absolute', left: 0 },
+  link: { height: LINK_H, marginTop: space.md, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md },
+  linkText: { ...type.subheadline, fontWeight: '600', color: colors.text },
+  linkChevron: { fontSize: 20, lineHeight: 22, color: colors.textSecondary, marginTop: -1 },
   seats: { flexDirection: 'row', gap: space.sm },
   seat: { width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, alignItems: 'center', justifyContent: 'center' },
   round: { borderRadius: AVATAR / 2 },
   seatPicked: { borderWidth: 1.5, borderColor: colors.rim, ...shadow.glow(colors.warmLight, 0.55), shadowRadius: 12 },
   initial: { ...type.headline },
   picked: { ...type.footnote, color: colors.textOnArt },
-  actions: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.xl, gap: space.md },
-  row: { flexDirection: 'row', gap: space.md },
+  actions: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, gap: space.sm },
   back: { position: 'absolute', left: 16 },
+  later: { position: 'absolute', right: 16 },
   sheet: { flex: 1, backgroundColor: colors.surface },
   sheetClose: { position: 'absolute', top: 14, right: 16 },
 });
