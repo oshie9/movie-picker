@@ -1,32 +1,37 @@
 import { Image } from 'expo-image';
 import { Stack, useRouter } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { colors, imageCache, ListGroup, ListRow, radius, size, space, type } from '@/design';
+import { colors, imageCache, ListGroup, ListRow, radius, size, space } from '@/design';
 
-import { useProfile } from './store';
+import { MAX_FAVOURITES, useProfile } from './store';
 
-/** The Top 5 as a list: tap a place to choose its film. */
+/** Favourites as a list: tap one to change or remove it, or add another (up to five). */
 export function FavouritesScreen() {
   const router = useRouter();
-  const { top5 } = useProfile();
+  const { favourites, crowned } = useProfile();
+  const pick = (slot: number) => router.push({ pathname: '/profile/pick', params: { mode: 'favourite', slot: String(slot) } });
   return (
     <>
-      <Stack.Screen options={{ title: 'Favorites' }} />
+      <Stack.Screen options={{ title: 'Favourites' }} />
       <ScrollView style={styles.screen} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
-        <ListGroup footer="Your number 1 sits in the middle of your profile. Tip: hold a poster on your profile to change it.">
-          {top5.map((film, slot) => (
-            <ListRow key={slot}
-              title={film?.title ?? 'Choose a film'}
-              subtitle={slot === 0 ? 'Number 1' : `Number ${slot + 1}`}
-              onPress={() => router.push({ pathname: '/profile/pick', params: { mode: 'favourite', slot: String(slot) } })}
+        <ListGroup footer="Up to five films. Hold a poster on your profile to crown your favourite; it takes the middle.">
+          {favourites.map((film, slot) => (
+            <ListRow key={film.imdbID}
+              title={film.title}
+              subtitle={film.imdbID === crowned ? 'Crowned favourite' : undefined}
+              onPress={() => pick(slot)}
               leading={
                 <View style={styles.thumb}>
-                  {film?.poster ? <Image cachePolicy={imageCache} source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" />
-                    : <Text style={[type.headline, { color: slot === 0 ? colors.text : colors.textSecondary }]}>{slot + 1}</Text>}
+                  {film.poster ? <Image cachePolicy={imageCache} source={film.poster} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
                 </View>
               } />
           ))}
+          {favourites.length < MAX_FAVOURITES ? (
+            <ListRow title="Add a Film" onPress={() => pick(favourites.length)}
+              leading={<View style={styles.thumb}><SymbolView name="plus" size={15} weight="semibold" tintColor={colors.textSecondary} /></View>} />
+          ) : null}
         </ListGroup>
       </ScrollView>
     </>

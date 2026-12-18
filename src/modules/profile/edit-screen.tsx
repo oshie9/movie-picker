@@ -10,7 +10,7 @@ import { Avatar } from './avatar';
 import { choosePhoto } from './photo';
 import { setProfile, useProfile } from './store';
 
-/** Edit Profile sheet: photo, name, bio, banner and Top 5. */
+/** Edit Profile sheet: photo, name, bio, banner and Favourites. */
 export function EditProfileScreen() {
   const router = useRouter();
   const profile = useProfile();
@@ -34,7 +34,7 @@ export function EditProfileScreen() {
     router.back();
   };
 
-  const filled = profile.top5.filter(Boolean).length;
+  const filled = profile.favourites.length;
 
   return (
     <>
@@ -66,7 +66,7 @@ export function EditProfileScreen() {
             leading={<View style={styles.bannerThumb}>
               {profile.banner ? <Image cachePolicy={imageCache} source={profile.banner.backdrop} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
             </View>} />
-          <ListRow title="Favorites" subtitle={`${filled} of 5 chosen`} onPress={() => router.push('/profile/favourites')} />
+          <ListRow title="Favourites" subtitle={`${filled} of 5 chosen`} onPress={() => router.push('/profile/favourites')} />
           {profile.banner ? <ListRow title="Use Automatic Banner" haptic="select" onPress={() => setProfile({ banner: null })} /> : null}
         </ListGroup>
       </ScrollView>

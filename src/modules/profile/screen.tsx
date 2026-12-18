@@ -15,7 +15,7 @@ import { choosePhoto } from './photo';
 import { RecentlyLogged, StatsSection } from './sections';
 import { profileStats } from './stats';
 import { useProfile } from './store';
-import { TopFive } from './top-five';
+import { Favourites } from './favourites';
 import { useBackfill } from './use-backfill';
 
 // The tab bar floats over the page, so leave room under the last section.
@@ -51,9 +51,9 @@ export function ProfileScreen() {
   const titleY = scrollY.interpolate({ inputRange: [nameIn, nameIn + 30], outputRange: [10, 0], extrapolate: 'clamp' });
 
   const share = () => {
-    const favs = profile.top5.flatMap((f, i) => (f ? [`${i + 1}. ${f.title}`] : []));
+    const favs = profile.favourites.map((f) => `${f.imdbID === profile.crowned ? '★' : '•'} ${f.title}`);
     const lines = [`${name} on Movie Picker`, `${s.films} films watched${s.avg != null ? ` · ${s.avg.toFixed(1)}★ average` : ''}`];
-    if (favs.length) lines.push('', 'Favorites:', ...favs);
+    if (favs.length) lines.push('', 'Favourites:', ...favs);
     Share.share({ message: lines.join('\n') }).catch(() => {});
   };
 
@@ -84,8 +84,8 @@ export function ProfileScreen() {
           <Stat label="Achievements" last><CountUp value={trophies} style={styles.statValue} /></Stat>
         </View>
 
-        <Section title={`${name === 'You' ? 'My' : name}\'s Tops`} action={{ label: 'Edit', onPress: () => router.push('/profile/favourites') }}>
-          <TopFive films={profile.top5} />
+        <Section title="Favourites" action={{ label: 'Edit', onPress: () => router.push('/profile/favourites') }}>
+          <Favourites films={profile.favourites} crowned={profile.crowned} />
         </Section>
         <Section title="Recently Logged" inset><RecentlyLogged recent={s.recent} /></Section>
         <Section title="Achievements"><AchievementsRow /></Section>

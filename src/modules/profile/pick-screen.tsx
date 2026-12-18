@@ -8,19 +8,19 @@ import { getFilm } from '@/lib/api';
 import { useLog } from '@/lib/store';
 import { searchFilms } from '@/modules/search';
 
-import { pinFilm, setProfile, useProfile } from './store';
+import { MAX_FAVOURITES, pinFilm, setProfile, useProfile } from './store';
 
 type Item = { imdbID: string; title: string; year: string; poster: string | null; backdrop: string | null };
 const GAP = 10;
 
 /**
  * One picker for both jobs: `mode=banner` chooses the Profile banner from any film's backdrop;
- * `mode=favourite&slot=N` fills a Top 5 slot. Shows your films first; the search bar finds any film.
+ * `mode=favourite&slot=N` adds or changes a favourite. Shows your films first; the search bar finds any film.
  */
 export function PickScreen() {
   const params = useLocalSearchParams<{ mode?: string; slot?: string }>();
   const banner = params.mode === 'banner';
-  const slot = Math.min(4, Math.max(0, Number(params.slot ?? 0) || 0));
+  const slot = Math.min(MAX_FAVOURITES - 1, Math.max(0, Number(params.slot ?? 0) || 0));
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { entries } = useLog();
@@ -54,7 +54,7 @@ export function PickScreen() {
   const cols = wide ? 2 : 3;
   const tileW = (width - size.gutter * 2 - GAP * (cols - 1)) / cols;
   const items = results ?? mine;
-  const current = banner ? profile.banner?.imdbID : profile.top5[slot]?.imdbID;
+  const current = banner ? profile.banner?.imdbID : profile.favourites[slot]?.imdbID;
 
   const choose = async (item: Item) => {
     if (busy) return;
@@ -77,8 +77,8 @@ export function PickScreen() {
 
   const header = (
     <View style={styles.header}>
-      {!banner && profile.top5[slot] ? (
-        <Button title={'Remove from Favorites'} variant="secondary" icon="minus.circle" haptic="press"
+      {!banner && profile.favourites[slot] ? (
+        <Button title={'Remove from Favourites'} variant="secondary" icon="minus.circle" haptic="press"
           onPress={() => { pinFilm(slot, null); router.back(); }} style={{ marginBottom: space.lg }} />
       ) : null}
       {note ? <Text style={[type.footnote, { color: colors.danger, marginBottom: space.md }]}>{note}</Text> : null}
@@ -94,7 +94,7 @@ export function PickScreen() {
   return (
     <>
       <Stack.Screen options={{
-        title: banner ? 'Choose Banner' : `Your #${slot + 1} Film`,
+        title: banner ? 'Choose Banner' : profile.favourites[slot] ? 'Change Favourite' : 'Add a Favourite',
         headerSearchBarOptions: {
           placeholder: banner ? 'Search any film' : 'Search films',
           hideWhenScrolling: false,
